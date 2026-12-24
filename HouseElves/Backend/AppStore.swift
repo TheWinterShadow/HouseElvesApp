@@ -87,6 +87,7 @@ final class AppStore {
         approvals = []
         conversations = []
         backend = newBackend
+        backend.setAppActive(isAppActive)
         isDemoMode = isDemo
         connection = isDemo ? .demo : .connecting
         Task { await start() }
@@ -209,12 +210,12 @@ final class AppStore {
     }
     func speech(for text: String) async throws -> Data { try await backend.speech(for: text) }
 
-    func resolve(_ approval: Approval, approved: Bool) {
-        resolve(approvalID: approval.id, approved: approved)
+    func resolve(_ approval: Approval, approved: Bool, trustChat: Bool = false) {
+        resolve(approvalID: approval.id, approved: approved, trustChat: trustChat)
     }
 
     /// Used by the in-app card and by notification actions alike.
-    func resolve(approvalID: UUID, approved: Bool) {
+    func resolve(approvalID: UUID, approved: Bool, trustChat: Bool = false) {
         guard approvals.contains(where: { $0.id == approvalID }) else { return }
         approvals.removeAll { $0.id == approvalID }
         if approved { celebrations += 1 }
@@ -222,9 +223,26 @@ final class AppStore {
         let backend = self.backend
         Task {
             do {
-                try await backend.resolve(approvalID: approvalID, approved: approved)
+                try await backend.resolve(approvalID: approvalID, approved: approved, trustChat: trustChat)
             } catch {
                 problem = "Your answer didn't reach the server. \(LiveBackend.describe(error))"
+            }
+        }
+    }
+
+    /// "Trust this chat" and "Stop trusting".
+    func setTrust(_ trusted: Bool, for conversationID: UUID) {
+        guard var chat = conversation(conversationID) else { return }
+        chat.trusted = trusted
+        upsert(chat)
+        let backend = self.backend
+        Task {
+            do {
+                upsert(try await backend.setTrust(trusted, for: chat))
+            } catch {
+                chat.trusted = !trusted
+                upsert(chat)
+                problem = "That didn't reach the server. \(LiveBackend.describe(error))"
             }
         }
     }
@@ -359,6 +377,15 @@ final class AppStore {
         }
     }
 
+    /// Whether the app is open in front of you. The server holds pushes while it is, on any
+    /// device, and the app only posts its own notifications when it isn't.
+    private(set) var isAppActive = true
+
+    func appActivityChanged(_ active: Bool) {
+        isAppActive = active
+        backend.setAppActive(active)
+    }
+
     func sceneDidBecomeActive() {
         endBackgroundWork()
         Task { await uploadPhoneSnapshotIfDue() }
@@ -380,10 +407,15 @@ final class AppStore {
     }
 
     /// True once the server has the phone's push address.
+    /// The server has this device's push address, so it does the notifying (and holds it
+    /// while the app is open anywhere). Until then the app posts its own, while in the background.
+    private(set) var pushIsOn = false
+
     func registerPushToken(_ token: String) async -> Bool {
         guard !isDemoMode else { return false }
         do {
             try await backend.registerPushToken(token)
+            pushIsOn = true
             return true
         } catch {
             return false  // Tried again on the next launch.

@@ -27,6 +27,8 @@ final class LiveBackend: BackendClient {
 
     private let token: String
     private let session = URLSession(configuration: .default)
+    private var appIsActive = true
+    private weak var liveSocket: URLSessionWebSocketTask?
     private let log = Logger(subsystem: "HouseElves", category: "LiveBackend")
 
     init(baseURL: URL, token: String) {
@@ -90,9 +92,10 @@ final class LiveBackend: BackendClient {
         try await call("POST", "voice/speak", json: ["text": text], timeout: 60)
     }
 
-    func resolve(approvalID: UUID, approved: Bool) async throws {
+    func resolve(approvalID: UUID, approved: Bool, trustChat: Bool) async throws {
         do {
-            _ = try await call("POST", "approvals/\(approvalID.uuidString.lowercased())", json: ["approved": approved])
+            _ = try await call("POST", "approvals/\(approvalID.uuidString.lowercased())",
+                               json: ["approved": approved, "trustChat": trustChat])
         } catch Problem.server(404, _) {
             // Already answered, from another device or a notification. Nothing to do.
         }
@@ -105,6 +108,24 @@ final class LiveBackend: BackendClient {
 
     func newConversation(with agentID: UUID) async throws -> Conversation {
         let data = try await call("POST", "agents/\(agentID.uuidString.lowercased())/conversations", json: [:])
+        return try ServerJSON.decoder().decode(Conversation.self, from: data)
+    }
+
+    /// The server holds pushes while the app is open in front of you on any device. It hears
+    /// that over the live connection: on connect, on every change, and again with each
+    /// keep-alive ping, so a phone the system suspends without a word soon stops counting.
+    func setAppActive(_ active: Bool) {
+        appIsActive = active
+        if let liveSocket { Self.sendPresence(active, on: liveSocket) }
+    }
+
+    private static func sendPresence(_ active: Bool, on socket: URLSessionWebSocketTask) {
+        socket.send(.string("{\"type\":\"presence\",\"active\":\(active)}")) { _ in }
+    }
+
+    func setTrust(_ trusted: Bool, for conversation: Conversation) async throws -> Conversation {
+        let data = try await call("PUT", "conversations/\(conversation.id.uuidString.lowercased())/trust",
+                                  json: ["trusted": trusted])
         return try ServerJSON.decoder().decode(Conversation.self, from: data)
     }
 
@@ -243,6 +264,8 @@ final class LiveBackend: BackendClient {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let socket = session.webSocketTask(with: request)
         socket.resume()
+        liveSocket = socket
+        Self.sendPresence(appIsActive, on: socket)
 
         // A connection can die without a word (the phone changed networks, a proxy dropped it),
         // and then events stop while sending still works: your message would only show up after
@@ -256,6 +279,7 @@ final class LiveBackend: BackendClient {
                     socket.cancel(with: .goingAway, reason: nil)
                     return
                 }
+                if appIsActive { Self.sendPresence(true, on: socket) }
             }
         }
         defer { keepAlive.cancel() }

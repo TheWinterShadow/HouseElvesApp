@@ -61,7 +61,14 @@ final class MockBackend: BackendClient {
         await proposeAgent(for: skill, request: text, in: threadID)
     }
 
-    func resolve(approvalID: UUID, approved: Bool) async {
+    func setTrust(_ trusted: Bool, for conversation: Conversation) async throws -> Conversation {
+        var chat = conversation
+        chat.trusted = trusted
+        emit(.conversation(chat))
+        return chat
+    }
+
+    func resolve(approvalID: UUID, approved: Bool, trustChat: Bool) async {
         guard let item = parked.removeValue(forKey: approvalID) else { return }
         emit(.approvalResolved(approvalID))
 

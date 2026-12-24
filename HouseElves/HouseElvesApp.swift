@@ -28,6 +28,7 @@ import SwiftUI
                 // Widgets set to "Same as app" follow the app's theme.
                 .onChange(of: themeKind, initial: true) { _, kind in WidgetBridge.setAppTheme(kind) }
                 .onChange(of: scenePhase) { _, phase in
+                    store.appActivityChanged(phase == .active)
                     switch phase {
                     case .background: store.sceneDidEnterBackground()
                     case .active:

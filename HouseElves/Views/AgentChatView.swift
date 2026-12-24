@@ -97,6 +97,10 @@ struct AgentChatView: View {
                 if !messages.isEmpty && !messages.contains(where: { $0.sender == .user }) {
                     suggestionChips(agent)
                 }
+                if store.conversation(thread)?.trusted == true {
+                    TrustedChatBanner { store.setTrust(false, for: thread) }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
                 inputBar(agent)
             }
             .themedBackground()
@@ -604,6 +608,18 @@ struct ApprovalCard: View {
                 }
                 .buttonStyle(.borderedProminent)
             }
+            if approval.canTrustChat {
+                // Like "allow for this chat" in other assistants: approve this and stop asking here.
+                Button {
+                    store.resolve(approval, approved: true, trustChat: true)
+                } label: {
+                    Label("Approve and trust this chat", systemImage: "checkmark.shield")
+                        .font(.subheadline)
+                }
+                .buttonStyle(.borderless)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .accessibilityHint("Later risky actions in this chat go ahead without asking. Face ID ones still ask.")
+            }
         }
         .padding()
         .background(cardFill, in: .rect(cornerRadius: 18))
@@ -623,6 +639,33 @@ struct ApprovalCard: View {
         } else {
             store.resolve(approval, approved: true)
         }
+    }
+}
+
+/// Shown above the message box while a chat is trusted, with the way out.
+struct TrustedChatBanner: View {
+    let stop: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "checkmark.shield.fill")
+                .foregroundStyle(.green)
+            Text("Trusted: risky actions here go ahead without asking. Face ID ones still ask.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 4)
+            Button("Stop", action: stop)
+                .font(.caption.weight(.semibold))
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.small)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.green.opacity(0.08), in: .rect(cornerRadius: 12))
+        .frame(maxWidth: AgentChatView.readableWidth)
+        .padding(.horizontal)
+        .frame(maxWidth: .infinity)
     }
 }
 
