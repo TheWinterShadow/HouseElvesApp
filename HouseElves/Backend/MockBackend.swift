@@ -146,6 +146,10 @@ final class MockBackend: BackendClient {
 
     func stop(in conversationID: UUID) async throws {}
 
+    func fileChanges(in threadID: UUID) async throws -> [FileChangeSummary] { [] }
+    func fileChangeDiff(_ id: UUID) async throws -> String { "" }
+    func undoFileChange(_ id: UUID) async throws -> FileChangeSummary { throw URLError(.unsupportedURL) }
+
     func search(_ query: String) async throws -> [SearchResult] { [] }
 
     func schedules() async throws -> [ScheduledTask] { [] }
