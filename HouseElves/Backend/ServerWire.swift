@@ -72,7 +72,7 @@ extension Attachment: Decodable {
 
 extension Conversation: Decodable {
     private enum CodingKeys: String, CodingKey {
-        case id, agentId, title, createdAt, updatedAt, hidden, trusted
+        case id, agentId, title, createdAt, updatedAt, hidden, trusted, projectId
     }
 
     init(from decoder: Decoder) throws {
@@ -84,6 +84,7 @@ extension Conversation: Decodable {
             createdAt: try values.decode(Date.self, forKey: .createdAt),
             updatedAt: try values.decode(Date.self, forKey: .updatedAt),
             hidden: try values.decodeIfPresent(Bool.self, forKey: .hidden) ?? false,
+            projectID: try values.decodeIfPresent(UUID.self, forKey: .projectId),
             trusted: try values.decodeIfPresent(Bool.self, forKey: .trusted) ?? false
         )
     }

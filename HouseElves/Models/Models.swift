@@ -113,6 +113,8 @@ struct Conversation: Identifiable, Sendable, Equatable {
     var updatedAt: Date
     /// A temporary helper's working chat: shown under its task, not in your chats.
     var hidden: Bool = false
+    /// The project this chat belongs to: its brief and files are in every elf's prompt here.
+    var projectID: UUID? = nil
     /// You chose "Trust this chat": risky actions here go ahead without asking. Ends when the
     /// server restarts or you stop it.
     var trusted: Bool = false
@@ -475,5 +477,23 @@ struct FileChangeSummary: Identifiable, Sendable, Equatable, Decodable {
         undone = try values.decodeIfPresent(Bool.self, forKey: .undone) ?? false
         agentID = try values.decode(UUID.self, forKey: .agentId)
         createdAt = try values.decode(Date.self, forKey: .createdAt)
+    }
+}
+
+/// A shared brief and files that every chat in the project starts with.
+struct Project: Identifiable, Sendable, Equatable, Decodable {
+    let id: UUID
+    var name: String
+    var brief: String
+    var files: [Attachment]
+
+    private enum CodingKeys: String, CodingKey { case id, name, brief, files }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        brief = try values.decodeIfPresent(String.self, forKey: .brief) ?? ""
+        files = try values.decodeIfPresent([Attachment].self, forKey: .files) ?? []
     }
 }

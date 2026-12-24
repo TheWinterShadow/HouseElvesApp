@@ -44,6 +44,11 @@ struct AgentsView: View {
                     }
                     if !store.isDemoMode {
                         NavigationLink {
+                            ProjectsView()
+                        } label: {
+                            Label("Projects", systemImage: "folder")
+                        }
+                        NavigationLink {
                             ScheduledTasksView()
                         } label: {
                             Label("Scheduled tasks", systemImage: "clock.badge.checkmark")
