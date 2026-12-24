@@ -87,6 +87,7 @@ final class AppStore {
         approvals = []
         conversations = []
         backend = newBackend
+        backend.setAppActive(isAppActive)
         isDemoMode = isDemo
         connection = isDemo ? .demo : .connecting
         Task { await start() }
@@ -359,6 +360,15 @@ final class AppStore {
         }
     }
 
+    /// Whether the app is open in front of you. The server holds pushes while it is, on any
+    /// device, and the app only posts its own notifications when it isn't.
+    private(set) var isAppActive = true
+
+    func appActivityChanged(_ active: Bool) {
+        isAppActive = active
+        backend.setAppActive(active)
+    }
+
     func sceneDidBecomeActive() {
         endBackgroundWork()
         Task { await uploadPhoneSnapshotIfDue() }
@@ -380,10 +390,15 @@ final class AppStore {
     }
 
     /// True once the server has the phone's push address.
+    /// The server has this device's push address, so it does the notifying (and holds it
+    /// while the app is open anywhere). Until then the app posts its own, while in the background.
+    private(set) var pushIsOn = false
+
     func registerPushToken(_ token: String) async -> Bool {
         guard !isDemoMode else { return false }
         do {
             try await backend.registerPushToken(token)
+            pushIsOn = true
             return true
         } catch {
             return false  // Tried again on the next launch.

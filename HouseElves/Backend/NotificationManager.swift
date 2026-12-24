@@ -36,7 +36,15 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
 
     // MARK: Posting
 
+    /// Only when you're not looking at the app and the server isn't already pushing: with push
+    /// on, the server notifies you, and holds it while the app is open on any of your devices.
+    private var shouldPostItself: Bool {
+        guard let store else { return false }
+        return !store.isAppActive && !store.pushIsOn
+    }
+
     func notify(_ approval: Approval, from agentName: String) {
+        guard shouldPostItself else { return }
         let content = UNMutableNotificationContent()
         if let proposed = approval.proposedAgent {
             content.title = "\(agentName) wants to create a new agent"
@@ -56,7 +64,7 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
     /// A reply came in. Only shown when the app is in the background;
     /// on screen the chat already shows it. Tapping it opens that chat.
     func notifyResult(from agentName: String, finishedTask taskTitle: String?, text: String, threadID: UUID) {
-        guard UIApplication.shared.applicationState == .background else { return }
+        guard shouldPostItself else { return }
         let content = UNMutableNotificationContent()
         if let taskTitle {
             content.title = "\(agentName) is done"
@@ -105,8 +113,10 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
                                             willPresent notification: UNNotification,
                                             withCompletionHandler completionHandler:
                                             @escaping (UNNotificationPresentationOptions) -> Void) {
+        // With the app open in front of you, the chat already shows it: no banner, no sound.
         DispatchQueue.main.async {
-            completionHandler([.banner, .list, .sound])
+            let open = MainActor.assumeIsolated { UIApplication.shared.applicationState == .active }
+            completionHandler(open ? [] : [.banner, .list, .sound])
         }
     }
 

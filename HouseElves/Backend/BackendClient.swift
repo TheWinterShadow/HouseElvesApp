@@ -22,6 +22,8 @@ protocol BackendClient: AnyObject {
     /// A spoken reply (WAV) from the server's voice.
     func speech(for text: String) async throws -> Data
     func resolve(approvalID: UUID, approved: Bool) async throws
+    /// Whether the app is open in front of you, so the server holds pushes while it is (on any device).
+    func setAppActive(_ active: Bool)
     func updatePersona(_ persona: Persona, for agentID: UUID) async throws
 
     /// Open a fresh chat with an agent. The other chats stay as they are.
@@ -62,4 +64,8 @@ protocol BackendClient: AnyObject {
     func deleteAgent(_ agentID: UUID) async throws
     /// Start over with a fresh orchestrator and nothing else.
     func resetEverything() async throws
+}
+
+extension BackendClient {
+    func setAppActive(_ active: Bool) {}
 }
