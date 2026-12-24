@@ -146,6 +146,8 @@ final class MockBackend: BackendClient {
 
     func stop(in conversationID: UUID) async throws {}
 
+    func search(_ query: String) async throws -> [SearchResult] { [] }
+
     func schedules() async throws -> [ScheduledTask] { [] }
     func addSchedule(_ fields: [String: Any]) async throws -> ScheduledTask {
         throw URLError(.unsupportedURL)

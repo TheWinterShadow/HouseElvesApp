@@ -404,3 +404,24 @@ struct ScheduledTask: Identifiable, Sendable, Equatable, Decodable {
         summary = try values.decodeIfPresent(String.self, forKey: .summary) ?? ""
     }
 }
+
+/// One message search found, with the chat it's in.
+struct SearchResult: Identifiable, Sendable, Decodable {
+    let message: ChatMessage
+    let chatTitle: String
+    let agentID: UUID
+    /// The part of the message around what you searched for.
+    let snippet: String
+
+    var id: UUID { message.id }
+
+    private enum CodingKeys: String, CodingKey { case message, chatTitle, agentId, snippet }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        message = try values.decode(ChatMessage.self, forKey: .message)
+        chatTitle = try values.decode(String.self, forKey: .chatTitle)
+        agentID = try values.decode(UUID.self, forKey: .agentId)
+        snippet = try values.decode(String.self, forKey: .snippet)
+    }
+}
