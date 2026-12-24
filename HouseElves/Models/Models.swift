@@ -172,6 +172,8 @@ struct ChatMessage: Identifiable, Sendable, Equatable {
     let text: String
     let date: Date
     var attachments: [Attachment] = []
+    /// A plan the elf is waiting on you for: the chat shows Go and Change under it.
+    var isPlan = false
 }
 
 // MARK: - Approvals

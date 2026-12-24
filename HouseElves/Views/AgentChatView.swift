@@ -47,6 +47,16 @@ struct AgentChatView: View {
                                                                ? .bottomTrailing : .bottomLeading)),
                                     removal: .opacity))
                         }
+                        if let last = messages.last, last.isPlan, streaming == nil, work == nil {
+                            // The elf is waiting on this plan: one tap to go, or say what to change.
+                            PlanActions(tint: agent.role.tint) {
+                                store.send("Go ahead with the plan.", in: thread)
+                            } change: {
+                                draft = "Change the plan: "
+                                composerFocused = true
+                            }
+                            .transition(.opacity)
+                        }
                         if let streaming {
                             MessageBubble(message: streaming, chatOwnerID: agent.id, isDraft: true)
                                 .transition(.asymmetric(insertion: .opacity, removal: .identity))
@@ -641,6 +651,31 @@ struct ApprovalCard: View {
         } else {
             store.resolve(approval, approved: true)
         }
+    }
+}
+
+/// Under a plan the elf posted: Go, or Change (which starts your reply for you).
+struct PlanActions: View {
+    let tint: Color
+    let go: () -> Void
+    let change: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button(action: go) {
+                Label("Go", systemImage: "play.fill")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .buttonStyle(.borderedProminent)
+            Button(action: change) {
+                Label("Change", systemImage: "pencil")
+                    .font(.subheadline)
+            }
+            .buttonStyle(.bordered)
+        }
+        .tint(tint)
+        .buttonBorderShape(.capsule)
+        .padding(.leading, 4)
     }
 }
 
