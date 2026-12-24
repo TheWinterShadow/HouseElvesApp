@@ -139,6 +139,29 @@ final class LiveBackend: BackendClient {
         }
     }
 
+    func schedules() async throws -> [ScheduledTask] {
+        try ServerJSON.decoder().decode([ScheduledTask].self, from: try await call("GET", "schedules"))
+    }
+
+    func addSchedule(_ fields: [String: Any]) async throws -> ScheduledTask {
+        try ServerJSON.decoder().decode(ScheduledTask.self, from: try await call("POST", "schedules", json: fields))
+    }
+
+    func setSchedule(_ id: UUID, enabled: Bool) async throws -> ScheduledTask {
+        let data = try await call("PUT", "schedules/\(id.uuidString.lowercased())", json: ["enabled": enabled])
+        return try ServerJSON.decoder().decode(ScheduledTask.self, from: data)
+    }
+
+    func deleteSchedule(_ id: UUID) async throws {
+        _ = try await call("DELETE", "schedules/\(id.uuidString.lowercased())")
+    }
+
+    func runSchedule(_ id: UUID) async throws -> UUID? {
+        let data = try await call("POST", "schedules/\(id.uuidString.lowercased())/run", json: [:])
+        let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        return (body?["conversationId"] as? String).flatMap(UUID.init(uuidString:))
+    }
+
     func stop(in conversationID: UUID) async throws {
         _ = try await call("POST", "conversations/\(conversationID.uuidString.lowercased())/stop", json: [:])
     }
