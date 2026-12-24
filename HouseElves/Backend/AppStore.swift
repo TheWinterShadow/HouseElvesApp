@@ -452,6 +452,8 @@ final class AppStore {
     func testPush() async throws -> [String] { try await backend.testPush() }
     func toolsets(of agentID: UUID) async throws -> [ToolsetChoice] { try await backend.toolsets(of: agentID) }
 
+    func search(_ query: String) async throws -> [SearchResult] { try await backend.search(query) }
+
     // MARK: Scheduled tasks
 
     func schedules() async throws -> [ScheduledTask] { try await backend.schedules() }

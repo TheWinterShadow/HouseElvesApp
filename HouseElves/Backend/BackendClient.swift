@@ -29,6 +29,8 @@ protocol BackendClient: AnyObject {
     func setAppActive(_ active: Bool)
     /// Stop everything working for a chat: the reply being written, its teammates' work, its approvals.
     func stop(in conversationID: UUID) async throws
+    /// Messages in any chat containing every word, newest first.
+    func search(_ query: String) async throws -> [SearchResult]
     /// Scheduled tasks: list, add (the server's JSON fields), switch on or off, delete, run now.
     func schedules() async throws -> [ScheduledTask]
     func addSchedule(_ fields: [String: Any]) async throws -> ScheduledTask

@@ -10,6 +10,7 @@ struct HomeView: View {
 
     @State private var path: [UUID] = []
     @State private var tasksFor: Agent?
+    @State private var searching = false
 
     /// Past this many specialists the ring gets crowded, so they move to a grid.
     private let ringLimit = 8
@@ -46,6 +47,15 @@ struct HomeView: View {
             // No title on the home screen, just the section buttons: the space goes to the elves.
             .navigationBarTitleDisplayMode(.inline)
             .sectionSwitcher()
+            .toolbar {
+                if !store.isDemoMode {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Search chats", systemImage: "magnifyingglass") { searching = true }
+                            .keyboardShortcut("f", modifiers: .command)
+                    }
+                }
+            }
+            .sheet(isPresented: $searching) { SearchView() }
             .onChange(of: store.openThreadRequest) { _, _ in openRequestedChat() }
             // A chat the server just made (the morning check-in) may arrive a moment after the request.
             .onChange(of: store.conversations.count) { _, _ in openRequestedChat() }

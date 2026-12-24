@@ -162,6 +162,11 @@ final class LiveBackend: BackendClient {
         return (body?["conversationId"] as? String).flatMap(UUID.init(uuidString:))
     }
 
+    func search(_ query: String) async throws -> [SearchResult] {
+        let data = try await call("GET", "search", query: [URLQueryItem(name: "q", value: query)])
+        return try ServerJSON.decoder().decode([SearchResult].self, from: data)
+    }
+
     func stop(in conversationID: UUID) async throws {
         _ = try await call("POST", "conversations/\(conversationID.uuidString.lowercased())/stop", json: [:])
     }
