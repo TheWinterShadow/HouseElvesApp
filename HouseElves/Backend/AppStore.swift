@@ -117,6 +117,24 @@ final class AppStore {
     }
 
     /// Approvals to show inline in a chat: ones raised from this chat, or by work running in it.
+    /// Something is going on for this chat that Stop would cut off.
+    func isWorking(in threadID: UUID) -> Bool {
+        drafts[threadID] != nil || activeWork(in: threadID) != nil || !approvals(in: threadID).isEmpty
+    }
+
+    /// The Stop button. The server answers with "Stopped." in the chat and the elves going idle.
+    func stop(in threadID: UUID) {
+        drafts[threadID] = nil
+        let backend = self.backend
+        Task {
+            do {
+                try await backend.stop(in: threadID)
+            } catch {
+                problem = "Couldn't stop it. \(LiveBackend.describe(error))"
+            }
+        }
+    }
+
     func approvals(in threadID: UUID) -> [Approval] {
         let taskIDs = Set(tasks.filter { $0.threadID == threadID }.map(\.id))
         return approvals.filter { $0.threadID == threadID || ($0.taskID.map(taskIDs.contains) ?? false) }
