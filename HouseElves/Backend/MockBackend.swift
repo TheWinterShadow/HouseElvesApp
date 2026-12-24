@@ -14,6 +14,8 @@ final class MockBackend: BackendClient {
     private var parked: [UUID: Parked] = [:]
     /// Extra chats you opened: chat id -> the agent it's with. Main chats use the agent's id.
     private var chatOwners: [UUID: UUID] = [:]
+    /// Bumped by Stop. Work notes the count when it starts and gives up when it has changed.
+    private var stops: [UUID: Int] = [:]
 
     init() {
         agents = [
@@ -37,6 +39,7 @@ final class MockBackend: BackendClient {
     }
 
     func send(_ text: String, in threadID: UUID) async {
+        let started = stops[threadID, default: 0]
         let ownerID = chatOwners[threadID] ?? threadID
         // Talking straight to a specialist skips routing.
         if let direct = agents.first(where: { $0.id == ownerID && !$0.role.isOrchestrator }) {
@@ -46,6 +49,7 @@ final class MockBackend: BackendClient {
 
         setStatus(orchestrator, .working, "thinking")
         await pause(0.8)
+        guard stops[threadID, default: 0] == started else { return }
 
         guard let skill = SkillCatalog.match(text) else {
             setStatus(orchestrator, .idle, nil)
@@ -144,7 +148,26 @@ final class MockBackend: BackendClient {
         return chat
     }
 
-    func stop(in conversationID: UUID) async throws {}
+    /// Stop: anything working for this chat gives up at its next step, waiting approvals go,
+    /// the elves go idle, and the chat says "Stopped." like the real server.
+    func stop(in conversationID: UUID) async throws {
+        stops[conversationID, default: 0] += 1
+        for (id, item) in parked {
+            let thread: UUID = switch item {
+            case let .action(_, _, threadID, origin, _): origin ?? threadID
+            case let .newAgent(_, _, threadID): threadID
+            }
+            guard thread == conversationID else { continue }
+            parked[id] = nil
+            emit(.approvalResolved(id))
+        }
+        for agent in agents where agent.status == .working || agent.status == .needsApproval {
+            setStatus(agent, .idle, nil)
+        }
+        let owner = chatOwners[conversationID] ?? conversationID
+        emit(.message(ChatMessage(id: UUID(), threadID: conversationID, sender: .agent(owner),
+                                  text: "Stopped.", date: .now)))
+    }
 
     func usage(days: Int) async throws -> UsageSummary { throw URLError(.unsupportedURL) }
 
@@ -290,12 +313,20 @@ final class MockBackend: BackendClient {
                              title: String(text.prefix(48)), state: .running,
                              startedAt: .now, log: [], originThreadID: origin)
         emit(.task(task))
+        let watched = origin ?? threadID
+        let started = stops[watched, default: 0]
 
         for step in steps(for: worker) {
             setStatus(worker, .working, step.status)
             task.log.append(LogEntry(date: .now, kind: step.kind, text: step.log))
             emit(.task(task))
             await pause(1.1)
+            guard stops[watched, default: 0] == started else {
+                task.state = .cancelled
+                task.log.append(LogEntry(date: .now, kind: .result, text: "Stopped"))
+                emit(.task(task))
+                return
+            }
         }
 
         if let risky = SkillCatalog.riskyAction(for: text, roleID: worker.role.id) {
@@ -326,8 +357,10 @@ final class MockBackend: BackendClient {
                                   text: reply, date: .now)))
         setStatus(worker, .hasResult, nil)
         if let origin {
+            let started = stops[origin, default: 0]
             setStatus(orchestrator, .working, "reading \(worker.persona.name)'s report")
             await pause(0.8)
+            guard stops[origin, default: 0] == started else { return }
             say("\(worker.persona.name) looked into it. \(reply)", in: origin)
             setStatus(orchestrator, .hasResult, nil)
         }
