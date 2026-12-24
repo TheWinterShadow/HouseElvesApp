@@ -38,7 +38,7 @@ nonisolated enum ServerJSON {
 
 extension ChatMessage: Decodable {
     private enum CodingKeys: String, CodingKey {
-        case id, threadId, sender, text, date, attachments, plan
+        case id, threadId, sender, text, date, attachments, plan, usage
     }
 
     init(from decoder: Decoder) throws {
@@ -51,7 +51,8 @@ extension ChatMessage: Decodable {
             text: try values.decode(String.self, forKey: .text),
             date: try values.decode(Date.self, forKey: .date),
             attachments: try values.decodeIfPresent([Attachment].self, forKey: .attachments) ?? [],
-            isPlan: try values.decodeIfPresent(Bool.self, forKey: .plan) ?? false
+            isPlan: try values.decodeIfPresent(Bool.self, forKey: .plan) ?? false,
+            usage: try? values.decodeIfPresent(ReplyUsage.self, forKey: .usage)
         )
     }
 }
@@ -72,7 +73,7 @@ extension Attachment: Decodable {
 
 extension Conversation: Decodable {
     private enum CodingKeys: String, CodingKey {
-        case id, agentId, title, createdAt, updatedAt, hidden, trusted
+        case id, agentId, title, createdAt, updatedAt, hidden, trusted, projectId
     }
 
     init(from decoder: Decoder) throws {
@@ -84,6 +85,7 @@ extension Conversation: Decodable {
             createdAt: try values.decode(Date.self, forKey: .createdAt),
             updatedAt: try values.decode(Date.self, forKey: .updatedAt),
             hidden: try values.decodeIfPresent(Bool.self, forKey: .hidden) ?? false,
+            projectID: try values.decodeIfPresent(UUID.self, forKey: .projectId),
             trusted: try values.decodeIfPresent(Bool.self, forKey: .trusted) ?? false
         )
     }

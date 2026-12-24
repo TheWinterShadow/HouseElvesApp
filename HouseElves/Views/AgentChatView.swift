@@ -422,12 +422,35 @@ struct ConversationListView: View {
                                 deleting = chat
                             }
                         }
+                        .contextMenu {
+                            if !store.projects.isEmpty {
+                                Menu("Project", systemImage: "folder") {
+                                    ForEach(store.projects) { project in
+                                        Button {
+                                            Task { await store.moveChat(chat.id, toProject: project.id) }
+                                        } label: {
+                                            if chat.projectID == project.id {
+                                                Label(project.name, systemImage: "checkmark")
+                                            } else {
+                                                Text(project.name)
+                                            }
+                                        }
+                                    }
+                                    if chat.projectID != nil {
+                                        Button("No project", systemImage: "folder.badge.minus") {
+                                            Task { await store.moveChat(chat.id, toProject: nil) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 } footer: {
                     Text("Each chat is separate. What you tell an elf in one chat stays in that chat; only lessons and standing instructions they save carry over. Deleting a chat removes its messages from your server.")
                 }
             }
             .themedBackground()
+            .task { try? await store.loadProjects() }
             .navigationTitle("Chats")
             .navigationBarTitleDisplayMode(.inline)
             .alert(deleting?.isMain == true ? "Clear the main chat?" : "Delete this chat?",
@@ -450,6 +473,11 @@ struct ConversationListView: View {
                 Text(chat.title)
                     .font(.body.weight(chat.id == selected ? .semibold : .regular))
                     .lineLimit(1)
+                if let project = store.projects.first(where: { $0.id == chat.projectID }) {
+                    Label(project.name, systemImage: "folder")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
                 if let last {
                     Text(MarkdownText.plain(last.text))
                         .font(.caption)
@@ -481,6 +509,7 @@ struct MessageBubble: View {
     var chatOwnerID: UUID? = nil
     /// Still being written: no trace or menu yet, since the message doesn't exist on the server.
     var isDraft = false
+    @AppStorage("showUsageUnderReplies") private var showUsage = true
     @Environment(\.theme) private var theme
 
     /// Rounded all round except a small "tail" corner on the speaker's side.
@@ -574,6 +603,12 @@ struct MessageBubble: View {
                     }
                     if !message.attachments.isEmpty {
                         AttachmentsView(attachments: message.attachments)
+                    }
+                    if showUsage, let usage = message.usage {
+                        Text(usage.line)
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(.tertiary)
+                            .padding(.leading, 6)
                     }
                 }
                 Spacer(minLength: 48)

@@ -182,6 +182,54 @@ final class LiveBackend: BackendClient {
         return try ServerJSON.decoder().decode(FileChangeSummary.self, from: data)
     }
 
+    func projects() async throws -> [Project] {
+        try ServerJSON.decoder().decode([Project].self, from: try await call("GET", "projects"))
+    }
+
+    func saveProject(id: UUID?, name: String, brief: String) async throws -> Project {
+        let fields: [String: Any] = ["name": name, "brief": brief]
+        let data = if let id {
+            try await call("PUT", "projects/\(id.uuidString.lowercased())", json: fields)
+        } else {
+            try await call("POST", "projects", json: fields)
+        }
+        return try ServerJSON.decoder().decode(Project.self, from: data)
+    }
+
+    func deleteProject(_ id: UUID) async throws {
+        _ = try await call("DELETE", "projects/\(id.uuidString.lowercased())")
+    }
+
+    func addProjectFile(_ file: OutgoingFile, to projectID: UUID) async throws -> Project {
+        let data = try await call("POST", "projects/\(projectID.uuidString.lowercased())/files",
+                                  json: ["name": file.name, "mimeType": file.mimeType,
+                                         "data": file.data.base64EncodedString()], timeout: 120)
+        return try ServerJSON.decoder().decode(Project.self, from: data)
+    }
+
+    func removeProjectFile(_ fileID: UUID, from projectID: UUID) async throws -> Project {
+        let data = try await call(
+            "DELETE", "projects/\(projectID.uuidString.lowercased())/files/\(fileID.uuidString.lowercased())")
+        return try ServerJSON.decoder().decode(Project.self, from: data)
+    }
+
+    func moveChat(_ conversationID: UUID, toProject projectID: UUID?) async throws -> Conversation {
+        let data = try await call("PUT", "conversations/\(conversationID.uuidString.lowercased())/project",
+                                  json: ["projectId": projectID.map { $0.uuidString.lowercased() as Any } ?? NSNull()])
+        return try ServerJSON.decoder().decode(Conversation.self, from: data)
+    }
+
+    func newConversation(with agentID: UUID, projectID: UUID?) async throws -> Conversation {
+        let data = try await call("POST", "agents/\(agentID.uuidString.lowercased())/conversations",
+                                  json: ["projectId": projectID.map { $0.uuidString.lowercased() as Any } ?? NSNull()])
+        return try ServerJSON.decoder().decode(Conversation.self, from: data)
+    }
+
+    func usage(days: Int) async throws -> UsageSummary {
+        let data = try await call("GET", "usage", query: [URLQueryItem(name: "days", value: String(days))])
+        return try ServerJSON.decoder().decode(UsageSummary.self, from: data)
+    }
+
     func stop(in conversationID: UUID) async throws {
         _ = try await call("POST", "conversations/\(conversationID.uuidString.lowercased())/stop", json: [:])
     }

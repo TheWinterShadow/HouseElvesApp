@@ -315,9 +315,13 @@ final class AppStore {
     // MARK: Chats
 
     /// Opens a new chat with an agent and returns its id. Older chats are kept.
-    func newConversation(with agentID: UUID) async -> UUID? {
+    func newConversation(with agentID: UUID, projectID: UUID? = nil) async -> UUID? {
         do {
-            let chat = try await backend.newConversation(with: agentID)
+            let chat = if let projectID {
+                try await backend.newConversation(with: agentID, projectID: projectID)
+            } else {
+                try await backend.newConversation(with: agentID)
+            }
             upsert(chat)
             return chat.id
         } catch {
@@ -453,6 +457,52 @@ final class AppStore {
     func toolsets(of agentID: UUID) async throws -> [ToolsetChoice] { try await backend.toolsets(of: agentID) }
 
     func search(_ query: String) async throws -> [SearchResult] { try await backend.search(query) }
+    func usage(days: Int) async throws -> UsageSummary { try await backend.usage(days: days) }
+
+    // MARK: Projects
+
+    /// Loaded when Projects or a chat list opens; they change only from this app or Dobby.
+    private(set) var projects: [Project] = []
+
+    func loadProjects() async throws { projects = try await backend.projects() }
+
+    func saveProject(id: UUID?, name: String, brief: String) async throws -> Project {
+        let project = try await backend.saveProject(id: id, name: name, brief: brief)
+        replace(project)
+        return project
+    }
+
+    func deleteProject(_ id: UUID) async throws {
+        try await backend.deleteProject(id)
+        projects.removeAll { $0.id == id }
+        for index in conversations.indices where conversations[index].projectID == id {
+            conversations[index].projectID = nil
+        }
+    }
+
+    func addProjectFile(_ file: OutgoingFile, to projectID: UUID) async throws {
+        replace(try await backend.addProjectFile(file, to: projectID))
+    }
+
+    func removeProjectFile(_ fileID: UUID, from projectID: UUID) async throws {
+        replace(try await backend.removeProjectFile(fileID, from: projectID))
+    }
+
+    func moveChat(_ conversationID: UUID, toProject projectID: UUID?) async {
+        do {
+            upsert(try await backend.moveChat(conversationID, toProject: projectID))
+        } catch {
+            problem = "Couldn't move that chat. \(LiveBackend.describe(error))"
+        }
+    }
+
+    private func replace(_ project: Project) {
+        if let index = projects.firstIndex(where: { $0.id == project.id }) {
+            projects[index] = project
+        } else {
+            projects.append(project)
+        }
+    }
 
     func fileChanges(in threadID: UUID) async throws -> [FileChangeSummary] {
         try await backend.fileChanges(in: threadID)

@@ -146,6 +146,24 @@ final class MockBackend: BackendClient {
 
     func stop(in conversationID: UUID) async throws {}
 
+    func usage(days: Int) async throws -> UsageSummary { throw URLError(.unsupportedURL) }
+
+    func projects() async throws -> [Project] { [] }
+    func saveProject(id: UUID?, name: String, brief: String) async throws -> Project { throw URLError(.unsupportedURL) }
+    func deleteProject(_ id: UUID) async throws {}
+    func addProjectFile(_ file: OutgoingFile, to projectID: UUID) async throws -> Project {
+        throw URLError(.unsupportedURL)
+    }
+    func removeProjectFile(_ fileID: UUID, from projectID: UUID) async throws -> Project {
+        throw URLError(.unsupportedURL)
+    }
+    func moveChat(_ conversationID: UUID, toProject projectID: UUID?) async throws -> Conversation {
+        throw URLError(.unsupportedURL)
+    }
+    func newConversation(with agentID: UUID, projectID: UUID?) async throws -> Conversation {
+        try await newConversation(with: agentID)
+    }
+
     func fileChanges(in threadID: UUID) async throws -> [FileChangeSummary] { [] }
     func fileChangeDiff(_ id: UUID) async throws -> String { "" }
     func undoFileChange(_ id: UUID) async throws -> FileChangeSummary { throw URLError(.unsupportedURL) }

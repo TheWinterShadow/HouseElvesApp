@@ -29,6 +29,18 @@ protocol BackendClient: AnyObject {
     func setAppActive(_ active: Bool)
     /// Stop everything working for a chat: the reply being written, its teammates' work, its approvals.
     func stop(in conversationID: UUID) async throws
+    /// Model calls over the last days, per day and per elf.
+    func usage(days: Int) async throws -> UsageSummary
+    /// Projects: a brief and files every chat in the project starts with.
+    func projects() async throws -> [Project]
+    /// Creates one when id is nil.
+    func saveProject(id: UUID?, name: String, brief: String) async throws -> Project
+    func deleteProject(_ id: UUID) async throws
+    func addProjectFile(_ file: OutgoingFile, to projectID: UUID) async throws -> Project
+    func removeProjectFile(_ fileID: UUID, from projectID: UUID) async throws -> Project
+    /// Move a chat into a project, or out of one (nil).
+    func moveChat(_ conversationID: UUID, toProject projectID: UUID?) async throws -> Conversation
+    func newConversation(with agentID: UUID, projectID: UUID?) async throws -> Conversation
     /// Files the elves changed while working for a chat, newest first; one change's diff; undo it.
     func fileChanges(in threadID: UUID) async throws -> [FileChangeSummary]
     func fileChangeDiff(_ id: UUID) async throws -> String
