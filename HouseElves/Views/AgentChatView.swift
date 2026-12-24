@@ -10,6 +10,8 @@ struct AgentChatView: View {
     @State private var shownThread: UUID?
     @State private var draft = ""
     @State private var pendingFiles: [OutgoingFile] = []
+    /// The message of yours being edited, when you chose Edit on one.
+    @State private var editing: ChatMessage?
     @State private var showVoice = false
     @State private var showChats = false
     @State private var openTask: UUID?
@@ -145,7 +147,15 @@ struct AgentChatView: View {
                 }
                 .presentationDetents([.medium, .large])
             }
+            .onChange(of: store.editRequest) { _, message in
+                guard let message, message.threadID == thread else { return }
+                editing = message
+                draft = message.text
+                composerFocused = true
+                store.editRequest = nil
+            }
             .onChange(of: thread) { _, _ in
+                editing = nil
                 draft = ""
                 pendingFiles = []
                 scroll = ScrollPosition(edge: .bottom)
@@ -231,6 +241,20 @@ struct AgentChatView: View {
         // While an elf is writing or working for this chat, the button stops it (as in other chat apps).
         let working = store.isWorking(in: thread)
         return VStack(spacing: 6) {
+            if editing != nil {
+                HStack {
+                    Label("Editing your message. Everything after it will be redone.", systemImage: "pencil")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Cancel") {
+                        editing = nil
+                        draft = ""
+                    }
+                    .font(.caption.weight(.semibold))
+                }
+                .padding(.horizontal)
+            }
             if !pendingFiles.isEmpty {
                 PendingFilesBar(files: $pendingFiles)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -292,7 +316,13 @@ struct AgentChatView: View {
     private func send() {
         let text = draft
         let files = pendingFiles
-        store.send(text, in: thread, attachments: files)
+        if let editing, editing.threadID == thread {
+            // Editing: the old message and everything after it go, and this replaces it.
+            store.resend(editing, as: text.trimmingCharacters(in: .whitespacesAndNewlines))
+            self.editing = nil
+        } else {
+            store.send(text, in: thread, attachments: files)
+        }
         draft = ""
         pendingFiles = []
         // The keyboard can still be holding an autocorrect suggestion or dictation that it
@@ -433,6 +463,12 @@ struct MessageBubble: View {
             .contextMenu {
                 Button("How this was made", systemImage: "point.3.connected.trianglepath.dotted") { showingTrace = true }
                 Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = message.text }
+                if message.sender == .user, !message.text.isEmpty, !store.isWorking(in: message.threadID) {
+                    Button("Edit", systemImage: "pencil") { store.editRequest = message }
+                }
+                if store.canRetry(message) {
+                    Button("Retry", systemImage: "arrow.clockwise") { store.retry(in: message.threadID) }
+                }
             }
             .sheet(isPresented: $showingTrace) {
                 MessageTraceView(message: message)

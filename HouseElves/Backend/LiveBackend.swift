@@ -129,6 +129,16 @@ final class LiveBackend: BackendClient {
         return try ServerJSON.decoder().decode(Conversation.self, from: data)
     }
 
+    func resend(in threadID: UUID, messageID: UUID?, text: String?) async throws {
+        let thread = threadID.uuidString.lowercased()
+        if let messageID, let text {
+            _ = try await call("PUT", "threads/\(thread)/messages/\(messageID.uuidString.lowercased())",
+                               json: ["text": text])
+        } else {
+            _ = try await call("POST", "threads/\(thread)/retry", json: [:])
+        }
+    }
+
     func stop(in conversationID: UUID) async throws {
         _ = try await call("POST", "conversations/\(conversationID.uuidString.lowercased())/stop", json: [:])
     }

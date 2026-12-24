@@ -29,6 +29,9 @@ protocol BackendClient: AnyObject {
     func setAppActive(_ active: Bool)
     /// Stop everything working for a chat: the reply being written, its teammates' work, its approvals.
     func stop(in conversationID: UUID) async throws
+    /// Take back one of your messages and everything after it, and send it again: with new text
+    /// (edit), or as it was (retry; your latest message when messageID is nil).
+    func resend(in threadID: UUID, messageID: UUID?, text: String?) async throws
     func updatePersona(_ persona: Persona, for agentID: UUID) async throws
 
     /// Open a fresh chat with an agent. The other chats stay as they are.

@@ -327,6 +327,8 @@ enum BackendEvent: Sendable {
     /// A specialist was deleted.
     case agentRemoved(UUID)
     case message(ChatMessage)
+    /// Messages taken back when you edit one of yours or retry a reply.
+    case messagesRemoved(threadID: UUID, ids: [UUID])
     /// A reply as it's being written, so it appears word by word. Empty text: drop it.
     case draft(threadID: UUID, agentID: UUID?, text: String)
     /// The server asks the iPhone for its own data (calendar, contacts, Health) for an elf's tool call.
