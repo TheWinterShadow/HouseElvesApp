@@ -92,9 +92,10 @@ final class LiveBackend: BackendClient {
         try await call("POST", "voice/speak", json: ["text": text], timeout: 60)
     }
 
-    func resolve(approvalID: UUID, approved: Bool) async throws {
+    func resolve(approvalID: UUID, approved: Bool, trustChat: Bool) async throws {
         do {
-            _ = try await call("POST", "approvals/\(approvalID.uuidString.lowercased())", json: ["approved": approved])
+            _ = try await call("POST", "approvals/\(approvalID.uuidString.lowercased())",
+                               json: ["approved": approved, "trustChat": trustChat])
         } catch Problem.server(404, _) {
             // Already answered, from another device or a notification. Nothing to do.
         }
@@ -120,6 +121,12 @@ final class LiveBackend: BackendClient {
 
     private static func sendPresence(_ active: Bool, on socket: URLSessionWebSocketTask) {
         socket.send(.string("{\"type\":\"presence\",\"active\":\(active)}")) { _ in }
+    }
+
+    func setTrust(_ trusted: Bool, for conversation: Conversation) async throws -> Conversation {
+        let data = try await call("PUT", "conversations/\(conversation.id.uuidString.lowercased())/trust",
+                                  json: ["trusted": trusted])
+        return try ServerJSON.decoder().decode(Conversation.self, from: data)
     }
 
     func deleteConversation(_ conversationID: UUID) async throws {

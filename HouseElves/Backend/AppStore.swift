@@ -210,12 +210,12 @@ final class AppStore {
     }
     func speech(for text: String) async throws -> Data { try await backend.speech(for: text) }
 
-    func resolve(_ approval: Approval, approved: Bool) {
-        resolve(approvalID: approval.id, approved: approved)
+    func resolve(_ approval: Approval, approved: Bool, trustChat: Bool = false) {
+        resolve(approvalID: approval.id, approved: approved, trustChat: trustChat)
     }
 
     /// Used by the in-app card and by notification actions alike.
-    func resolve(approvalID: UUID, approved: Bool) {
+    func resolve(approvalID: UUID, approved: Bool, trustChat: Bool = false) {
         guard approvals.contains(where: { $0.id == approvalID }) else { return }
         approvals.removeAll { $0.id == approvalID }
         if approved { celebrations += 1 }
@@ -223,9 +223,26 @@ final class AppStore {
         let backend = self.backend
         Task {
             do {
-                try await backend.resolve(approvalID: approvalID, approved: approved)
+                try await backend.resolve(approvalID: approvalID, approved: approved, trustChat: trustChat)
             } catch {
                 problem = "Your answer didn't reach the server. \(LiveBackend.describe(error))"
+            }
+        }
+    }
+
+    /// "Trust this chat" and "Stop trusting".
+    func setTrust(_ trusted: Bool, for conversationID: UUID) {
+        guard var chat = conversation(conversationID) else { return }
+        chat.trusted = trusted
+        upsert(chat)
+        let backend = self.backend
+        Task {
+            do {
+                upsert(try await backend.setTrust(trusted, for: chat))
+            } catch {
+                chat.trusted = !trusted
+                upsert(chat)
+                problem = "That didn't reach the server. \(LiveBackend.describe(error))"
             }
         }
     }
