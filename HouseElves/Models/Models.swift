@@ -112,6 +112,9 @@ struct Conversation: Identifiable, Sendable, Equatable {
     var updatedAt: Date
     /// A temporary helper's working chat: shown under its task, not in your chats.
     var hidden: Bool = false
+    /// You chose "Trust this chat": risky actions here go ahead without asking. Ends when the
+    /// server restarts or you stop it.
+    var trusted: Bool = false
 
     var isMain: Bool { id == agentID }
 
@@ -206,6 +209,8 @@ struct Approval: Identifiable, Sendable, Equatable {
     let tier: RiskTier
 
     var requiresFaceID: Bool { tier == .dangerous }
+    /// "Approve and trust this chat" covers ordinary risky actions; Face ID ones and new elves always ask.
+    var canTrustChat: Bool { proposedAgent == nil && !requiresFaceID }
 
     var proposedAgent: Agent? {
         if case let .newAgent(agent) = kind { return agent }

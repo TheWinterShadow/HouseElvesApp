@@ -21,7 +21,10 @@ protocol BackendClient: AnyObject {
     func transcribe(_ audio: Data, mimeType: String) async throws -> String
     /// A spoken reply (WAV) from the server's voice.
     func speech(for text: String) async throws -> Data
-    func resolve(approvalID: UUID, approved: Bool) async throws
+    /// trustChat: approve this, and let later risky actions in its chat go ahead without asking.
+    func resolve(approvalID: UUID, approved: Bool, trustChat: Bool) async throws
+    /// Trust a chat (risky actions in it stop asking; Face ID ones still ask) or stop trusting it.
+    func setTrust(_ trusted: Bool, for conversation: Conversation) async throws -> Conversation
     /// Whether the app is open in front of you, so the server holds pushes while it is (on any device).
     func setAppActive(_ active: Bool)
     func updatePersona(_ persona: Persona, for agentID: UUID) async throws
