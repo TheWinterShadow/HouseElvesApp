@@ -18,11 +18,25 @@ enum BackendConfiguration {
     static func save(url: URL, token: String) {
         UserDefaults.standard.set(url.absoluteString, forKey: serverURLKey)
         ServerToken.write(token)
+        shareWithExtensions()
     }
 
     static func forget() {
         UserDefaults.standard.removeObject(forKey: serverURLKey)
         ServerToken.delete()
+        shareWithExtensions()
+    }
+
+    /// The share sheet extension reads the address from the App Group (the token it reads from
+    /// the Keychain group the app shares with it). Runs on every launch too, for servers saved
+    /// before the extension existed.
+    static func shareWithExtensions() {
+        let shared = UserDefaults(suiteName: WidgetBridge.group)
+        if let url = serverURL {
+            shared?.set(url.absoluteString, forKey: serverURLKey)
+        } else {
+            shared?.removeObject(forKey: serverURLKey)
+        }
     }
 
     /// The live client when a server is saved, even if it's offline right now:

@@ -19,6 +19,7 @@ import SwiftUI
                 // Rebuilt on a theme change, so every color and background picks it up at once.
                 .id(themeKind)
                 .task {
+                    BackendConfiguration.shareWithExtensions()
                     NotificationManager.shared.configure(store: store)
                     LocationProvider.shared.start()
                     PhoneData.shared.configure(store: store)
