@@ -241,6 +241,26 @@ struct AgentChatView: View {
         // While an elf is writing or working for this chat, the button stops it (as in other chat apps).
         let working = store.isWorking(in: thread)
         return VStack(spacing: 6) {
+            if let mentions = mentionSuggestions(for: agent), !mentions.isEmpty {
+                // Typing "@" offers the other elves; the one you pick answers in this chat.
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(mentions) { elf in
+                            Button {
+                                completeMention(with: elf)
+                            } label: {
+                                Label("@\(elf.persona.name)", systemImage: elf.persona.avatarSymbol)
+                                    .font(.subheadline)
+                            }
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.capsule)
+                            .tint(elf.role.tint)
+                        }
+                    }
+                    .padding(.horizontal)
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
             if editing != nil {
                 HStack {
                     Label("Editing your message. Everything after it will be redone.", systemImage: "pencil")
@@ -312,6 +332,25 @@ struct AgentChatView: View {
     }
 
     private func messages(in thread: UUID) -> [ChatMessage] { store.messages(in: thread) }
+
+    /// The "@na" being typed at the end of the message, without the @.
+    private var mentionPrefix: String? {
+        guard let last = draft.split(separator: " ", omittingEmptySubsequences: false).last,
+              last.hasPrefix("@") else { return nil }
+        return String(last.dropFirst())
+    }
+
+    private func mentionSuggestions(for owner: Agent) -> [Agent]? {
+        guard let prefix = mentionPrefix?.lowercased() else { return nil }
+        return store.specialists.filter {
+            $0.id != owner.id && (prefix.isEmpty || $0.persona.name.lowercased().hasPrefix(prefix))
+        }
+    }
+
+    private func completeMention(with elf: Agent) {
+        guard let prefix = mentionPrefix else { return }
+        draft = String(draft.dropLast(prefix.count + 1)) + "@\(elf.persona.name) "
+    }
 
     private func send() {
         let text = draft
