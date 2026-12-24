@@ -218,6 +218,8 @@ struct AgentChatView: View {
 
     private func inputBar(_ agent: Agent) -> some View {
         let canSend = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !pendingFiles.isEmpty
+        // While an elf is writing or working for this chat, the button stops it (as in other chat apps).
+        let working = store.isWorking(in: thread)
         return VStack(spacing: 6) {
             if !pendingFiles.isEmpty {
                 PendingFilesBar(files: $pendingFiles)
@@ -250,9 +252,9 @@ struct AgentChatView: View {
                     .glassEffect(.regular, in: .rect(cornerRadius: 22))
 
                 Button {
-                    if canSend { send() } else { showVoice = true }
+                    if canSend { send() } else if working { store.stop(in: thread) } else { showVoice = true }
                 } label: {
-                    Image(systemName: canSend ? "arrow.up" : "waveform")
+                    Image(systemName: canSend ? "arrow.up" : working ? "stop.fill" : "waveform")
                         .font(.title3.weight(.bold))
                         .contentTransition(.symbolEffect(.replace))
                         .frame(width: 40, height: 40)
@@ -263,7 +265,7 @@ struct AgentChatView: View {
                 // With a keyboard (iPad or Mac), Command-Return sends; Return alone starts a new line.
                 .keyboardShortcut(.return, modifiers: .command)
                 .sensoryFeedback(.impact(weight: .light), trigger: messages(in: thread).count)
-                .accessibilityLabel(canSend ? "Send" : "Voice mode")
+                .accessibilityLabel(canSend ? "Send" : working ? "Stop" : "Voice mode")
             }
             .padding(.horizontal)
         }

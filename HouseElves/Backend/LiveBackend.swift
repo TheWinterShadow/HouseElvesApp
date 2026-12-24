@@ -129,6 +129,10 @@ final class LiveBackend: BackendClient {
         return try ServerJSON.decoder().decode(Conversation.self, from: data)
     }
 
+    func stop(in conversationID: UUID) async throws {
+        _ = try await call("POST", "conversations/\(conversationID.uuidString.lowercased())/stop", json: [:])
+    }
+
     func deleteConversation(_ conversationID: UUID) async throws {
         do {
             _ = try await call("DELETE", "conversations/\(conversationID.uuidString.lowercased())")

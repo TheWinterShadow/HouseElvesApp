@@ -27,6 +27,8 @@ protocol BackendClient: AnyObject {
     func setTrust(_ trusted: Bool, for conversation: Conversation) async throws -> Conversation
     /// Whether the app is open in front of you, so the server holds pushes while it is (on any device).
     func setAppActive(_ active: Bool)
+    /// Stop everything working for a chat: the reply being written, its teammates' work, its approvals.
+    func stop(in conversationID: UUID) async throws
     func updatePersona(_ persona: Persona, for agentID: UUID) async throws
 
     /// Open a fresh chat with an agent. The other chats stay as they are.
