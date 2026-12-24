@@ -359,3 +359,48 @@ struct ToolsetChoice: Identifiable, Hashable, Sendable {
 
     var id: String { name }
 }
+
+/// Something an elf does on its own on a schedule. The server works out the times.
+struct ScheduledTask: Identifiable, Sendable, Equatable, Decodable {
+    enum Repeat: String, Sendable, Codable, CaseIterable {
+        case once, daily, weekdays, weekly, hourly
+
+        var title: String {
+            switch self {
+            case .once: "Once"
+            case .daily: "Every day"
+            case .weekdays: "Weekdays"
+            case .weekly: "Every week"
+            case .hourly: "Every few hours"
+            }
+        }
+    }
+
+    static let weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+    let id: UUID
+    let title: String
+    let request: String
+    let agentID: UUID
+    let repeatKind: Repeat
+    var enabled: Bool
+    let nextRun: Date?
+    /// "Every Monday at 9:00", from the server.
+    let summary: String
+
+    private enum CodingKeys: String, CodingKey {
+        case id, title, request, agentId, `repeat`, enabled, nextRun, summary
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        title = try values.decode(String.self, forKey: .title)
+        request = try values.decode(String.self, forKey: .request)
+        agentID = try values.decode(UUID.self, forKey: .agentId)
+        repeatKind = (try? values.decode(Repeat.self, forKey: .`repeat`)) ?? .daily
+        enabled = try values.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+        nextRun = try values.decodeIfPresent(Date.self, forKey: .nextRun)
+        summary = try values.decodeIfPresent(String.self, forKey: .summary) ?? ""
+    }
+}

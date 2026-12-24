@@ -451,6 +451,16 @@ final class AppStore {
 
     func testPush() async throws -> [String] { try await backend.testPush() }
     func toolsets(of agentID: UUID) async throws -> [ToolsetChoice] { try await backend.toolsets(of: agentID) }
+
+    // MARK: Scheduled tasks
+
+    func schedules() async throws -> [ScheduledTask] { try await backend.schedules() }
+    func addSchedule(_ fields: [String: Any]) async throws -> ScheduledTask { try await backend.addSchedule(fields) }
+    func setSchedule(_ id: UUID, enabled: Bool) async throws -> ScheduledTask {
+        try await backend.setSchedule(id, enabled: enabled)
+    }
+    func deleteSchedule(_ id: UUID) async throws { try await backend.deleteSchedule(id) }
+    func runSchedule(_ id: UUID) async throws -> UUID? { try await backend.runSchedule(id) }
     func setToolsets(_ names: [String], of agentID: UUID) async throws -> [ToolsetChoice] {
         try await backend.setToolsets(names, of: agentID)
     }

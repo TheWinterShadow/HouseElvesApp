@@ -29,6 +29,13 @@ protocol BackendClient: AnyObject {
     func setAppActive(_ active: Bool)
     /// Stop everything working for a chat: the reply being written, its teammates' work, its approvals.
     func stop(in conversationID: UUID) async throws
+    /// Scheduled tasks: list, add (the server's JSON fields), switch on or off, delete, run now.
+    func schedules() async throws -> [ScheduledTask]
+    func addSchedule(_ fields: [String: Any]) async throws -> ScheduledTask
+    func setSchedule(_ id: UUID, enabled: Bool) async throws -> ScheduledTask
+    func deleteSchedule(_ id: UUID) async throws
+    /// Runs it now; returns the chat it answers in.
+    func runSchedule(_ id: UUID) async throws -> UUID?
     /// Take back one of your messages and everything after it, and send it again: with new text
     /// (edit), or as it was (retry; your latest message when messageID is nil).
     func resend(in threadID: UUID, messageID: UUID?, text: String?) async throws
