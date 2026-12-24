@@ -117,6 +117,37 @@ final class AppStore {
     }
 
     /// Approvals to show inline in a chat: ones raised from this chat, or by work running in it.
+    /// A message of yours you chose Edit on; the chat puts its text in the message box.
+    var editRequest: ChatMessage?
+
+    /// Send an edited message: it and everything after it are taken back, and the new text goes.
+    func resend(_ message: ChatMessage, as text: String) {
+        resend(in: message.threadID, messageID: message.id, text: text)
+    }
+
+    /// Take back the latest reply and ask again.
+    func retry(in threadID: UUID) {
+        resend(in: threadID, messageID: nil, text: nil)
+    }
+
+    private func resend(in threadID: UUID, messageID: UUID?, text: String?) {
+        let backend = self.backend
+        Task {
+            do {
+                try await backend.resend(in: threadID, messageID: messageID, text: text)
+            } catch {
+                problem = "Couldn't send it again. \(LiveBackend.describe(error))"
+            }
+        }
+    }
+
+    /// The newest message in its chat is this reply, with a message of yours before it to retry.
+    func canRetry(_ message: ChatMessage) -> Bool {
+        guard case .agent = message.sender else { return false }
+        let chat = messages(in: message.threadID)
+        return chat.last?.id == message.id && chat.contains { $0.sender == .user } && !isWorking(in: message.threadID)
+    }
+
     /// Something is going on for this chat that Stop would cut off.
     func isWorking(in threadID: UUID) -> Bool {
         drafts[threadID] != nil || activeWork(in: threadID) != nil || !approvals(in: threadID).isEmpty
@@ -541,6 +572,9 @@ final class AppStore {
             upsert(chat)
         case let .conversationRemoved(id):
             removeConversation(id)
+        case let .messagesRemoved(threadID, ids):
+            let gone = Set(ids)
+            messages.removeAll { $0.threadID == threadID && gone.contains($0.id) }
         case let .phoneRequest(id, kind, argumentsJSON):
             answerPhone(id: id, kind: kind, argumentsJSON: argumentsJSON)
         case let .draft(threadID, agentID, text):

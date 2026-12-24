@@ -143,7 +143,7 @@ enum ServerFrame: Decodable {
     private enum Envelope: String, CodingKey { case type, payload }
     private enum Payload: String, CodingKey {
         case agentId, status, line, agent, message, task, approval, id, conversation, threadId, text, kind,
-             argumentsJson
+             argumentsJson, ids
     }
 
     init(from decoder: Decoder) throws {
@@ -184,6 +184,9 @@ enum ServerFrame: Decodable {
             self = .event(.approvalRequested(try payload.decode(Approval.self, forKey: .approval)))
         case "approvalResolved":
             self = .event(.approvalResolved(try payload.decode(UUID.self, forKey: .id)))
+        case "messagesRemoved":
+            self = .event(.messagesRemoved(threadID: try payload.decode(UUID.self, forKey: .threadId),
+                                           ids: try payload.decode([UUID].self, forKey: .ids)))
         case "agentReset":
             self = .event(.agentReset(try payload.decode(UUID.self, forKey: .id)))
         case "agentRemoved":

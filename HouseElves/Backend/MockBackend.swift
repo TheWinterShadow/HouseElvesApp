@@ -146,6 +146,8 @@ final class MockBackend: BackendClient {
 
     func stop(in conversationID: UUID) async throws {}
 
+    func resend(in threadID: UUID, messageID: UUID?, text: String?) async throws {}
+
     func deleteConversation(_ conversationID: UUID) async throws {
         chatOwners[conversationID] = nil
         emit(.conversationRemoved(conversationID))
