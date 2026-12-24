@@ -177,6 +177,26 @@ struct ChatMessage: Identifiable, Sendable, Equatable {
     var attachments: [Attachment] = []
     /// A plan the elf is waiting on you for: the chat shows Go and Change under it.
     var isPlan = false
+    /// For a reply: how long it took and how much of the model's context it used.
+    var usage: ReplyUsage? = nil
+}
+
+struct ReplyUsage: Sendable, Equatable, Decodable {
+    let seconds: Double
+    let modelCalls: Int
+    let contextTokens: Int
+    let contextLimit: Int?
+
+    /// "12.3 s · 8.2k of 64k context"
+    var line: String {
+        var parts = [UsageFormat.duration(seconds)]
+        if contextTokens > 0 {
+            parts.append(contextLimit.map { "\(UsageFormat.tokens(contextTokens)) of \(UsageFormat.tokens($0)) context" }
+                         ?? "\(UsageFormat.tokens(contextTokens)) context")
+        }
+        if modelCalls > 1 { parts.append("\(modelCalls) steps") }
+        return parts.joined(separator: " \u{00B7} ")
+    }
 }
 
 // MARK: - Approvals
@@ -496,4 +516,46 @@ struct Project: Identifiable, Sendable, Equatable, Decodable {
         brief = try values.decodeIfPresent(String.self, forKey: .brief) ?? ""
         files = try values.decodeIfPresent([Attachment].self, forKey: .files) ?? []
     }
+}
+
+/// Model calls over a period, from the server's action log.
+struct UsageSummary: Sendable, Decodable {
+    struct Day: Identifiable, Sendable, Decodable {
+        let day: String
+        let modelCalls: Int
+        let seconds: Double
+        var id: String { day }
+
+        var title: String {
+            // "2027-01-04", a day where you are: built in the local calendar so it can't slip a day.
+            let parts = day.split(separator: "-").compactMap { Int($0) }
+            guard parts.count == 3, let date = Calendar.current.date(
+                from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else { return day }
+            return date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        }
+    }
+
+    struct Elf: Identifiable, Sendable, Decodable {
+        let name: String
+        let modelCalls: Int
+        let seconds: Double
+        let biggestContext: Int
+        var id: String { name }
+
+        private enum CodingKeys: String, CodingKey { case agent, modelCalls, seconds, biggestContext }
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            name = try values.decode(String.self, forKey: .agent)
+            modelCalls = try values.decode(Int.self, forKey: .modelCalls)
+            seconds = try values.decode(Double.self, forKey: .seconds)
+            biggestContext = try values.decode(Int.self, forKey: .biggestContext)
+        }
+    }
+
+    let days: [Day]
+    let agents: [Elf]
+    let modelCalls: Int
+    let averageSeconds: Double
+    let contextLimit: Int?
 }

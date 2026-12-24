@@ -29,6 +29,8 @@ protocol BackendClient: AnyObject {
     func setAppActive(_ active: Bool)
     /// Stop everything working for a chat: the reply being written, its teammates' work, its approvals.
     func stop(in conversationID: UUID) async throws
+    /// Model calls over the last days, per day and per elf.
+    func usage(days: Int) async throws -> UsageSummary
     /// Projects: a brief and files every chat in the project starts with.
     func projects() async throws -> [Project]
     /// Creates one when id is nil.

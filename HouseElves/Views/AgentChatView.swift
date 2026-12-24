@@ -509,6 +509,7 @@ struct MessageBubble: View {
     var chatOwnerID: UUID? = nil
     /// Still being written: no trace or menu yet, since the message doesn't exist on the server.
     var isDraft = false
+    @AppStorage("showUsageUnderReplies") private var showUsage = true
     @Environment(\.theme) private var theme
 
     /// Rounded all round except a small "tail" corner on the speaker's side.
@@ -602,6 +603,12 @@ struct MessageBubble: View {
                     }
                     if !message.attachments.isEmpty {
                         AttachmentsView(attachments: message.attachments)
+                    }
+                    if showUsage, let usage = message.usage {
+                        Text(usage.line)
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(.tertiary)
+                            .padding(.leading, 6)
                     }
                 }
                 Spacer(minLength: 48)

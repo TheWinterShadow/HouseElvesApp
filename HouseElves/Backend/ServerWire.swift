@@ -38,7 +38,7 @@ nonisolated enum ServerJSON {
 
 extension ChatMessage: Decodable {
     private enum CodingKeys: String, CodingKey {
-        case id, threadId, sender, text, date, attachments, plan
+        case id, threadId, sender, text, date, attachments, plan, usage
     }
 
     init(from decoder: Decoder) throws {
@@ -51,7 +51,8 @@ extension ChatMessage: Decodable {
             text: try values.decode(String.self, forKey: .text),
             date: try values.decode(Date.self, forKey: .date),
             attachments: try values.decodeIfPresent([Attachment].self, forKey: .attachments) ?? [],
-            isPlan: try values.decodeIfPresent(Bool.self, forKey: .plan) ?? false
+            isPlan: try values.decodeIfPresent(Bool.self, forKey: .plan) ?? false,
+            usage: try? values.decodeIfPresent(ReplyUsage.self, forKey: .usage)
         )
     }
 }

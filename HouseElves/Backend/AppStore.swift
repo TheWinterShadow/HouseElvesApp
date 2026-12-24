@@ -457,6 +457,7 @@ final class AppStore {
     func toolsets(of agentID: UUID) async throws -> [ToolsetChoice] { try await backend.toolsets(of: agentID) }
 
     func search(_ query: String) async throws -> [SearchResult] { try await backend.search(query) }
+    func usage(days: Int) async throws -> UsageSummary { try await backend.usage(days: days) }
 
     // MARK: Projects
 

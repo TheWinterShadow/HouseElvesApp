@@ -146,6 +146,8 @@ final class MockBackend: BackendClient {
 
     func stop(in conversationID: UUID) async throws {}
 
+    func usage(days: Int) async throws -> UsageSummary { throw URLError(.unsupportedURL) }
+
     func projects() async throws -> [Project] { [] }
     func saveProject(id: UUID?, name: String, brief: String) async throws -> Project { throw URLError(.unsupportedURL) }
     func deleteProject(_ id: UUID) async throws {}

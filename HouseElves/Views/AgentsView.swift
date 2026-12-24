@@ -44,6 +44,11 @@ struct AgentsView: View {
                     }
                     if !store.isDemoMode {
                         NavigationLink {
+                            UsageView()
+                        } label: {
+                            Label("Usage", systemImage: "gauge.with.dots.needle.50percent")
+                        }
+                        NavigationLink {
                             ProjectsView()
                         } label: {
                             Label("Projects", systemImage: "folder")

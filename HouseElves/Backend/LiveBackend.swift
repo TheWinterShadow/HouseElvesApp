@@ -225,6 +225,11 @@ final class LiveBackend: BackendClient {
         return try ServerJSON.decoder().decode(Conversation.self, from: data)
     }
 
+    func usage(days: Int) async throws -> UsageSummary {
+        let data = try await call("GET", "usage", query: [URLQueryItem(name: "days", value: String(days))])
+        return try ServerJSON.decoder().decode(UsageSummary.self, from: data)
+    }
+
     func stop(in conversationID: UUID) async throws {
         _ = try await call("POST", "conversations/\(conversationID.uuidString.lowercased())/stop", json: [:])
     }
