@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Renders the Markdown agents write: headings, bulleted and numbered lists, quotes,
 /// code blocks, horizontal rules, and inline bold, italics, `code` and links.
@@ -47,14 +48,8 @@ struct MarkdownText: View {
                     Capsule().fill(.secondary.opacity(0.5)).frame(width: 3)
                 }
 
-        case let .code(content):
-            ScrollView(.horizontal, showsIndicators: false) {
-                Text(content)
-                    .font(.system(.footnote, design: .monospaced))
-                    .fixedSize(horizontal: true, vertical: false)
-                    .padding(10)
-            }
-            .background(Color.primary.opacity(0.07), in: .rect(cornerRadius: 8))
+        case let .code(language, content):
+            CodeBlockView(language: language, code: content)
 
         case .rule:
             Divider()
@@ -75,7 +70,7 @@ struct MarkdownText: View {
                 String(inline(content).characters)
             case let .list(items):
                 items.map { String(inline($0.text).characters) }.joined(separator: "\n")
-            case let .code(content):
+            case let .code(_, content):
                 content
             case .rule:
                 ""
@@ -83,6 +78,55 @@ struct MarkdownText: View {
         }
         .filter { !$0.isEmpty }
         .joined(separator: "\n")
+    }
+}
+
+/// A code block as its own cell: the language on top, a Copy button, and the code in a
+/// monospaced font that scrolls sideways instead of wrapping.
+struct CodeBlockView: View {
+    let language: String
+    let code: String
+
+    @State private var copied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(language.isEmpty ? "code" : language)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button {
+                    UIPasteboard.general.string = code
+                    copied = true
+                    Task {
+                        try? await Task.sleep(for: .seconds(1.5))
+                        copied = false
+                    }
+                } label: {
+                    Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                        .font(.caption.weight(.medium))
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .buttonStyle(.borderless)
+                .sensoryFeedback(.success, trigger: copied) { _, now in now }
+                .accessibilityLabel(copied ? "Copied" : "Copy code")
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Color.primary.opacity(0.05))
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                Text(code)
+                    .font(.system(.footnote, design: .monospaced))
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(10)
+            }
+        }
+        .background(Color.primary.opacity(0.07), in: .rect(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.08)))
+        .animation(.snappy, value: copied)
     }
 }
 
@@ -97,7 +141,8 @@ enum MarkdownBlock: Equatable {
     case heading(Int, String)
     case list([ListItem])
     case quote(String)
-    case code(String)
+    /// A ``` block: the language after the fence (may be empty) and the code exactly as written.
+    case code(language: String, content: String)
     case rule
 
     static func parse(_ text: String) -> [MarkdownBlock] {
@@ -117,11 +162,12 @@ enum MarkdownBlock: Equatable {
 
             if trimmed.hasPrefix("```") {
                 finishParagraph()
+                let language = trimmed.drop(while: { $0 == "`" }).trimmingCharacters(in: .whitespaces)
                 var code: [String] = []
                 while let next = lines.popFirst(), !next.trimmingCharacters(in: .whitespaces).hasPrefix("```") {
                     code.append(next)
                 }
-                blocks.append(.code(code.joined(separator: "\n")))
+                blocks.append(.code(language: language, content: code.joined(separator: "\n")))
             } else if trimmed.isEmpty {
                 finishParagraph()
             } else if let heading = headingLevel(trimmed) {
@@ -202,7 +248,7 @@ enum MarkdownBlock: Equatable {
 
         Run `pytest -q` before pushing:
 
-        ```
+        ```bash
         uv run pytest -q
         ```
 
