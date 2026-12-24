@@ -10,6 +10,7 @@ struct AgentChatView: View {
     @State private var shownThread: UUID?
     @State private var draft = ""
     @State private var pendingFiles: [OutgoingFile] = []
+    @State private var showFileChanges = false
     /// The message of yours being edited, when you chose Edit on one.
     @State private var editing: ChatMessage?
     @State private var showVoice = false
@@ -126,6 +127,14 @@ struct AgentChatView: View {
                         Image(systemName: "list.bullet")
                     }
                     .accessibilityLabel("Chats with \(agent.persona.name)")
+                    if !store.isDemoMode {
+                        Button {
+                            showFileChanges = true
+                        } label: {
+                            Image(systemName: "doc.badge.clock")
+                        }
+                        .accessibilityLabel("Files changed in this chat")
+                    }
                     Button {
                         Task { await startNewChat(with: agent) }
                     } label: {
@@ -139,6 +148,9 @@ struct AgentChatView: View {
             }
             .fullScreenCover(isPresented: $showVoice) {
                 VoiceModeView(agentID: thread)
+            }
+            .sheet(isPresented: $showFileChanges) {
+                FileChangesView(threadID: thread)
             }
             .sheet(isPresented: $showChats) {
                 ConversationListView(agentID: agent.id, selected: thread) { picked in

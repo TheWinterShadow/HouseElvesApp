@@ -29,6 +29,10 @@ protocol BackendClient: AnyObject {
     func setAppActive(_ active: Bool)
     /// Stop everything working for a chat: the reply being written, its teammates' work, its approvals.
     func stop(in conversationID: UUID) async throws
+    /// Files the elves changed while working for a chat, newest first; one change's diff; undo it.
+    func fileChanges(in threadID: UUID) async throws -> [FileChangeSummary]
+    func fileChangeDiff(_ id: UUID) async throws -> String
+    func undoFileChange(_ id: UUID) async throws -> FileChangeSummary
     /// Messages in any chat containing every word, newest first.
     func search(_ query: String) async throws -> [SearchResult]
     /// Scheduled tasks: list, add (the server's JSON fields), switch on or off, delete, run now.

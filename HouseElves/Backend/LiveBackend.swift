@@ -167,6 +167,21 @@ final class LiveBackend: BackendClient {
         return try ServerJSON.decoder().decode([SearchResult].self, from: data)
     }
 
+    func fileChanges(in threadID: UUID) async throws -> [FileChangeSummary] {
+        let data = try await call("GET", "threads/\(threadID.uuidString.lowercased())/changes")
+        return try ServerJSON.decoder().decode([FileChangeSummary].self, from: data)
+    }
+
+    func fileChangeDiff(_ id: UUID) async throws -> String {
+        let data = try await call("GET", "changes/\(id.uuidString.lowercased())")
+        return ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["diff"] as? String ?? ""
+    }
+
+    func undoFileChange(_ id: UUID) async throws -> FileChangeSummary {
+        let data = try await call("POST", "changes/\(id.uuidString.lowercased())/undo", json: [:])
+        return try ServerJSON.decoder().decode(FileChangeSummary.self, from: data)
+    }
+
     func stop(in conversationID: UUID) async throws {
         _ = try await call("POST", "conversations/\(conversationID.uuidString.lowercased())/stop", json: [:])
     }

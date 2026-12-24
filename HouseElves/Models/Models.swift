@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 // MARK: - Agents
 
@@ -423,5 +424,56 @@ struct SearchResult: Identifiable, Sendable, Decodable {
         chatTitle = try values.decode(String.self, forKey: .chatTitle)
         agentID = try values.decode(UUID.self, forKey: .agentId)
         snippet = try values.decode(String.self, forKey: .snippet)
+    }
+}
+
+/// A file an elf changed (the contents stay on the server until you open the diff).
+struct FileChangeSummary: Identifiable, Sendable, Equatable, Decodable {
+    enum Kind: String, Sendable, Decodable {
+        case created, edited, deleted
+    }
+
+    let id: UUID
+    let path: String
+    let kind: Kind
+    let added: Int
+    let removed: Int
+    /// False for big or binary files: listed, but no diff and no undo.
+    let kept: Bool
+    let undone: Bool
+    let agentID: UUID
+    let createdAt: Date
+
+    var name: String { (path as NSString).lastPathComponent }
+
+    var symbol: String {
+        switch kind {
+        case .created: "doc.badge.plus"
+        case .edited: "doc.badge.ellipsis"
+        case .deleted: "doc.badge.minus"
+        }
+    }
+
+    var tint: Color {
+        switch kind {
+        case .created: .green
+        case .edited: .orange
+        case .deleted: .red
+        }
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, path, kind, added, removed, kept, undone, agentId, createdAt }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        path = try values.decode(String.self, forKey: .path)
+        kind = try values.decode(Kind.self, forKey: .kind)
+        added = try values.decodeIfPresent(Int.self, forKey: .added) ?? 0
+        removed = try values.decodeIfPresent(Int.self, forKey: .removed) ?? 0
+        kept = try values.decodeIfPresent(Bool.self, forKey: .kept) ?? true
+        undone = try values.decodeIfPresent(Bool.self, forKey: .undone) ?? false
+        agentID = try values.decode(UUID.self, forKey: .agentId)
+        createdAt = try values.decode(Date.self, forKey: .createdAt)
     }
 }

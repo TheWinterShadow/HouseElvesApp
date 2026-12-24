@@ -454,6 +454,12 @@ final class AppStore {
 
     func search(_ query: String) async throws -> [SearchResult] { try await backend.search(query) }
 
+    func fileChanges(in threadID: UUID) async throws -> [FileChangeSummary] {
+        try await backend.fileChanges(in: threadID)
+    }
+    func fileChangeDiff(_ id: UUID) async throws -> String { try await backend.fileChangeDiff(id) }
+    func undoFileChange(_ id: UUID) async throws -> FileChangeSummary { try await backend.undoFileChange(id) }
+
     // MARK: Scheduled tasks
 
     func schedules() async throws -> [ScheduledTask] { try await backend.schedules() }
