@@ -6,6 +6,7 @@ import Foundation
 /// Keeps one Live Activity in sync with the most recent active task:
 /// started when a task begins, updated as its status line changes,
 /// ended (and left briefly on the lock screen) when it finishes.
+@MainActor
 final class LiveActivityManager {
     static let shared = LiveActivityManager()
 
@@ -30,7 +31,7 @@ final class LiveActivityManager {
         switch task.state {
         case .running, .waitingApproval:
             if let activity, activity.attributes.taskID == task.id {
-                Task { await activity.update(content) }
+                Task { @MainActor in await activity.update(content) }
             } else {
                 // A newer task takes over the single activity slot.
                 end(activity, final: nil)
@@ -57,7 +58,7 @@ final class LiveActivityManager {
     private func end(_ activity: Activity<TaskActivityAttributes>?,
                      final content: ActivityContent<TaskActivityAttributes.ContentState>?) {
         guard let activity else { return }
-        Task {
+        Task { @MainActor in
             await activity.end(content, dismissalPolicy: .after(.now.addingTimeInterval(60)))
         }
     }
