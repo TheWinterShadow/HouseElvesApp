@@ -114,6 +114,9 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
                                             withCompletionHandler completionHandler:
                                             @escaping (UNNotificationPresentationOptions) -> Void) {
         // With the app open in front of you, the chat already shows it: no banner, no sound.
+        // UserNotifications' handler isn't marked Sendable, though it's fine to call on the main
+        // thread, so it's carried across as such.
+        nonisolated(unsafe) let completionHandler = completionHandler
         DispatchQueue.main.async {
             let open = MainActor.assumeIsolated { UIApplication.shared.applicationState == .active }
             completionHandler(open ? [] : [.banner, .list, .sound])
@@ -132,6 +135,7 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         case Action.deny: false
         default: nil // Tapped the notification itself: the app opens and shows the card.
         }
+        nonisolated(unsafe) let completionHandler = completionHandler  // As in willPresent above.
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
                 if let decision, let raw, let approvalID = UUID(uuidString: raw) {

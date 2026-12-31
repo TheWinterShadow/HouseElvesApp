@@ -363,6 +363,8 @@ final class PhoneData {
         watchingSteps = true
         let steps = HKQuantityType(.stepCount)
         let query = HKObserverQuery(sampleType: steps, predicate: nil) { @Sendable _, done, _ in
+            // HealthKit's done isn't marked Sendable but may be called from any thread.
+            nonisolated(unsafe) let done = done
             Task { @MainActor in
                 await PhoneData.shared.uploadSteps()
                 done()
