@@ -143,9 +143,56 @@ enum ServerFrame: Decodable {
     case unknown(String)
 
     private enum Envelope: String, CodingKey { case type, payload }
-    private enum Payload: String, CodingKey {
+    private enum Payload: CodingKey {
         case agentId, status, line, agent, message, task, approval, id, conversation, threadId, text, kind,
-             argumentsJson, ids, plan, planId, agentId, text
+             argumentsJson, ids, plan, planId
+        
+        var stringValue: String {
+            switch self {
+            case .agentId: return "agentId"
+            case .status: return "status"
+            case .line: return "line"
+            case .agent: return "agent"
+            case .message: return "message"
+            case .task: return "task"
+            case .approval: return "approval"
+            case .id: return "id"
+            case .conversation: return "conversation"
+            case .threadId: return "threadId"
+            case .text: return "text"
+            case .kind: return "kind"
+            case .argumentsJson: return "argumentsJson"
+            case .ids: return "ids"
+            case .plan: return "plan"
+            case .planId: return "planId"
+            }
+        }
+        
+        init?(stringValue: String) {
+            switch stringValue {
+            case "agentId": self = .agentId
+            case "status": self = .status
+            case "line": self = .line
+            case "agent": self = .agent
+            case "message": self = .message
+            case "task": self = .task
+            case "approval": self = .approval
+            case "id": self = .id
+            case "conversation": self = .conversation
+            case "threadId": self = .threadId
+            case "text": self = .text
+            case "kind": self = .kind
+            case "argumentsJson": self = .argumentsJson
+            case "ids": self = .ids
+            case "plan": self = .plan
+            case "planId": self = .planId
+            default: return nil
+            }
+        }
+        
+        var intValue: Int? { nil }
+        
+        init?(intValue: Int) { nil }
     }
 
     init(from decoder: Decoder) throws {
