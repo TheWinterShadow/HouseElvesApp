@@ -406,7 +406,7 @@ final class VoiceSession {
         let format = input.outputFormat(forBus: 0)
         inputFormat = format
         input.removeTap(onBus: 0)
-        input.installTap(onBus: 0, bufferSize: 1024, format: format, block: Self.makeTap(requestBox))
+        input.installTap(onBus: 0, block: Self.makeTap(requestBox))
         engine.prepare()
         try engine.start()
     }
