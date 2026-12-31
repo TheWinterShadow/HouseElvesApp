@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import MapKit
 
 /// Roughly where the phone is, sent with each message so a question like "what's the
 /// weather?" needs no "where are you?" back. City-level accuracy, refreshed when the app
@@ -56,7 +57,8 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     private func update(_ location: CLLocation) async {
         latest = location
         // Named once per move of a few kilometers; the server only needs the town.
-        if let placemark = try? await CLGeocoder().reverseGeocodeLocation(location).first {
+        let request = MKReverseGeocodingRequest(location: location)
+        if let mapItems = try? await request.items, let placemark = mapItems.first {
             place = [placemark.locality, placemark.administrativeArea, placemark.country]
                 .compactMap { $0 }
                 .joined(separator: ", ")
