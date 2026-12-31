@@ -95,7 +95,7 @@ struct SharedContent: Sendable {
         var texts: [String] = []
         for provider in items.flatMap({ $0.attachments ?? [] }) {
             if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier),
-               let url = try? await provider.loadItem(forTypeIdentifier: UTType.url.identifier) as? URL {
+               let url = await provider.sharedURL() {
                 if url.isFileURL, let data = try? Data(contentsOf: url) {
                     let type = UTType(filenameExtension: url.pathExtension)
                     content.files.append(SharedFile(name: url.lastPathComponent,
@@ -110,7 +110,7 @@ struct SharedContent: Sendable {
                 content.files.append(SharedFile(name: "Shared photo \(content.files.count + 1).jpg",
                                                 mimeType: "image/jpeg", data: jpeg))
             } else if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier),
-                      let text = try? await provider.loadItem(forTypeIdentifier: UTType.plainText.identifier) as? String {
+                      let text = await provider.sharedText() {
                 texts.append(text)
             }
         }
@@ -120,6 +120,24 @@ struct SharedContent: Sendable {
 }
 
 private extension NSItemProvider {
+    // A link or text from the share sheet (loadItem is deprecated in iOS 27). Converted to URL
+    // and String inside the callback, so only Sendable values cross back.
+    func sharedURL() async -> URL? {
+        await withCheckedContinuation { continuation in
+            _ = loadObject(ofClass: NSURL.self) { object, _ in
+                continuation.resume(returning: (object as? NSURL).map { $0 as URL })
+            }
+        }
+    }
+
+    func sharedText() async -> String? {
+        await withCheckedContinuation { continuation in
+            _ = loadObject(ofClass: NSString.self) { object, _ in
+                continuation.resume(returning: (object as? NSString).map { $0 as String })
+            }
+        }
+    }
+
     func loadDataRepresentation(for type: UTType) async throws -> Data {
         try await withCheckedThrowingContinuation { continuation in
             _ = loadDataRepresentation(for: type) { data, error in

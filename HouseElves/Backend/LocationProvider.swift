@@ -57,12 +57,9 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     private func update(_ location: CLLocation) async {
         latest = location
         // Named once per move of a few kilometers; the server only needs the town.
-        let request = MKReverseGeocodingRequest(location: location)
-        if let mapItems = try? await request.reverseGeocode(), let placemark = mapItems.first {
-            place = [placemark.locality, placemark.administrativeArea, placemark.country]
-                .compactMap { $0 }
-                .joined(separator: ", ")
-        }
+        guard let request = MKReverseGeocodingRequest(location: location),
+              let item = try? await request.mapItems.first else { return }
+        place = item.addressRepresentations?.cityWithContext ?? item.address?.shortAddress
     }
 
     // MARK: CLLocationManagerDelegate

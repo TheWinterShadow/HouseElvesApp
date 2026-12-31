@@ -31,7 +31,13 @@ final class LiveActivityManager {
         switch task.state {
         case .running, .waitingApproval:
             if let activity, activity.attributes.taskID == task.id {
-                Task { @MainActor in await activity.update(content) }
+                // The activity object can't be handed to another task safely; its id can.
+                let id = activity.id
+                Task {
+                    for running in Activity<TaskActivityAttributes>.activities where running.id == id {
+                        await running.update(content)
+                    }
+                }
             } else {
                 // A newer task takes over the single activity slot.
                 end(activity, final: nil)
@@ -57,9 +63,11 @@ final class LiveActivityManager {
 
     private func end(_ activity: Activity<TaskActivityAttributes>?,
                      final content: ActivityContent<TaskActivityAttributes.ContentState>?) {
-        guard let activity else { return }
-        Task { @MainActor in
-            await activity.end(content, dismissalPolicy: .after(.now.addingTimeInterval(60)))
+        guard let id = activity?.id else { return }
+        Task {
+            for running in Activity<TaskActivityAttributes>.activities where running.id == id {
+                await running.end(content, dismissalPolicy: .after(.now.addingTimeInterval(60)))
+            }
         }
     }
 
