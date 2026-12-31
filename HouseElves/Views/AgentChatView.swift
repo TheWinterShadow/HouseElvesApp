@@ -23,12 +23,18 @@ struct AgentChatView: View {
     /// grows as it animates in, the keyboard) keeps the end in view, so it never stops short.
     @State private var followsNewest = true
     @FocusState private var composerFocused: Bool
+    /// How many messages from the end to show. Scroll up to load more.
+    @State private var visibleCount = 20
+    /// How many more to add each time the user scrolls to the top.
+    private static let pageSize = 20
 
     private var thread: UUID { shownThread ?? threadID }
 
     var body: some View {
         if let agent = store.owner(of: thread) {
-            let messages = store.messages(in: thread)
+            let allMessages = store.messages(in: thread)
+            let messages = Array(allMessages.suffix(visibleCount))
+            let hasMore = allMessages.count > visibleCount
             let pending = store.approvals(in: thread)
             let work = store.activeWork(in: thread)
             let streaming = store.drafts[thread]
@@ -38,7 +44,25 @@ struct AgentChatView: View {
                     // Not lazy: lazy rows guess heights they haven't drawn yet, and the guesses
                     // are what made the chat jump while replies streamed in.
                     VStack(alignment: .leading, spacing: 12) {
-                        if messages.isEmpty && streaming == nil {
+                        if hasMore {
+                            Button {
+                                withAnimation(.easeOut(duration: 0.25)) {
+                                    visibleCount += Self.pageSize
+                                }
+                            } label: {
+                                HStack {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                    Text("Load earlier messages")
+                                        .font(.subheadline)
+                                }
+                                .padding(.vertical, 8)
+                                .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.secondary)
+                        }
+                        if allMessages.isEmpty && streaming == nil {
                             EmptyChatHint(agent: agent) { store.send($0, in: thread) }
                         }
                         ForEach(messages) { message in
@@ -50,15 +74,10 @@ struct AgentChatView: View {
                                                                ? .bottomTrailing : .bottomLeading)),
                                     removal: .opacity))
                         }
-                        if let last = messages.last, last.isPlan, streaming == nil, work == nil {
-                            // The elf is waiting on this plan: one tap to go, or say what to change.
-                            PlanActions(tint: agent.role.tint) {
-                                store.send("Go ahead with the plan.", in: thread)
-                            } change: {
-                                draft = "Change the plan: "
-                                composerFocused = true
-                            }
-                            .transition(.opacity)
+                        // Show the full plan view when a plan exists for this thread.
+                        ForEach(store.plans(for: thread)) { plan in
+                            PlanView(plan: plan)
+                                .transition(.opacity)
                         }
                         if let streaming {
                             MessageBubble(message: streaming, chatOwnerID: agent.id, isDraft: true)
@@ -106,6 +125,13 @@ struct AgentChatView: View {
                     if messages.last?.sender == .user { followNewest() }
                 }
                 .onChange(of: composerFocused) { _, focused in if focused { followNewest() } }
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    geometry.contentOffset.y
+                } action: { _, offset in
+                    if offset < 100 && hasMore {
+                        visibleCount += Self.pageSize
+                    }
+                }
 
                 if !messages.isEmpty && !messages.contains(where: { $0.sender == .user }) {
                     suggestionChips(agent)
@@ -170,13 +196,17 @@ struct AgentChatView: View {
                 editing = nil
                 draft = ""
                 pendingFiles = []
+                visibleCount = 20
                 scroll = ScrollPosition(edge: .bottom)
                 followNewest()
+                Task { await store.loadPlans(for: thread) }
             }
             .onAppear {
                 // Opening a chat always lands on its newest message, however long the messages
                 // take to load and lay out.
                 followNewest()
+                // Fetch any plans for this thread so they show immediately.
+                Task { await store.loadPlans(for: thread) }
             }
             .onChange(of: store.focusComposerRequest, initial: true) { _, wanted in
                 // From the Ask Dobby widget: keyboard up once the chat has slid in.
@@ -524,10 +554,6 @@ struct MessageBubble: View {
             : AnyShapeStyle(LinearGradient(colors: theme.userBubble, startPoint: .topLeading, endPoint: .bottomTrailing))
     }
 
-    private var agentFill: AnyShapeStyle {
-        theme.agentBubble.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.thinMaterial)
-    }
-
     var body: some View {
         if isDraft {
             bubble
@@ -591,15 +617,6 @@ struct MessageBubble: View {
                     if !message.text.isEmpty {
                         MarkdownText(text: message.text)
                             .textSelection(.enabled)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
-                            .background(agentFill, in: bubbleShape(mine: false))
-                            .overlay {
-                                if let border = theme.agentBorder {
-                                    bubbleShape(mine: false).strokeBorder(border, lineWidth: 1)
-                                }
-                            }
-                            .shadow(color: theme.isClassic ? .clear : .black.opacity(0.05), radius: 6, y: 2)
                     }
                     if !message.attachments.isEmpty {
                         AttachmentsView(attachments: message.attachments)
@@ -773,31 +790,6 @@ struct ApprovalCard: View {
         } else {
             store.resolve(approval, approved: true)
         }
-    }
-}
-
-/// Under a plan the elf posted: Go, or Change (which starts your reply for you).
-struct PlanActions: View {
-    let tint: Color
-    let go: () -> Void
-    let change: () -> Void
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Button(action: go) {
-                Label("Go", systemImage: "play.fill")
-                    .font(.subheadline.weight(.semibold))
-            }
-            .buttonStyle(.borderedProminent)
-            Button(action: change) {
-                Label("Change", systemImage: "pencil")
-                    .font(.subheadline)
-            }
-            .buttonStyle(.bordered)
-        }
-        .tint(tint)
-        .buttonBorderShape(.capsule)
-        .padding(.leading, 4)
     }
 }
 

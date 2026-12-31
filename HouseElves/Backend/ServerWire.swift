@@ -145,7 +145,7 @@ enum ServerFrame: Decodable {
     private enum Envelope: String, CodingKey { case type, payload }
     private enum Payload: String, CodingKey {
         case agentId, status, line, agent, message, task, approval, id, conversation, threadId, text, kind,
-             argumentsJson, ids
+             argumentsJson, ids, plan, planId, agentId, text
     }
 
     init(from decoder: Decoder) throws {
@@ -197,6 +197,16 @@ enum ServerFrame: Decodable {
             self = .event(.conversation(try payload.decode(Conversation.self, forKey: .conversation)))
         case "conversationRemoved":
             self = .event(.conversationRemoved(try payload.decode(UUID.self, forKey: .id)))
+        case "plan":
+            self = .event(.plan(try payload.decode(Plan.self, forKey: .plan)))
+        case "planRemoved":
+            self = .event(.planRemoved(try payload.decode(UUID.self, forKey: .id)))
+        case "planStatusPill":
+            self = .event(.planStatusPill(
+                planID: try payload.decode(UUID.self, forKey: .planId),
+                agentID: try payload.decodeIfPresent(UUID.self, forKey: .agentId),
+                text: try payload.decode(String.self, forKey: .text)
+            ))
         default:
             // A newer server may send events this version doesn't know yet.
             self = .unknown(type)
