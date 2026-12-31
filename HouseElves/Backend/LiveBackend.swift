@@ -460,6 +460,47 @@ final class LiveBackend: BackendClient {
         return all.sorted { $0.date < $1.date }
     }
 
+    // MARK: Plans
+
+    func plans(threadID: UUID?, status: PlanStatus?) async throws -> [Plan] {
+        var query: [URLQueryItem] = []
+        if let threadID { query.append(URLQueryItem(name: "thread_id", value: threadID.uuidString.lowercased())) }
+        if let status { query.append(URLQueryItem(name: "status", value: status.rawValue)) }
+        return try ServerJSON.decoder().decode([Plan].self, from: try await call("GET", "plans", query: query))
+    }
+
+    func plan(_ planID: UUID) async throws -> Plan {
+        try ServerJSON.decoder().decode(Plan.self, from: try await call("GET", "plans/\(planID.uuidString.lowercased())"))
+    }
+
+    func createPlan(title: String, description: String, steps: [PlanStep], in threadID: UUID) async throws -> Plan {
+        let stepsData = try ServerJSON.encoder().encode(steps)
+        let body: [String: Any] = [
+            "title": title,
+            "description": description,
+            "steps": try JSONSerialization.jsonObject(with: stepsData)
+        ]
+        let data = try await call("POST", "threads/\(threadID.uuidString.lowercased())/plans", json: body)
+        return try ServerJSON.decoder().decode(Plan.self, from: data)
+    }
+
+    func approvePlan(_ planID: UUID, approved: Bool) async throws {
+        _ = try await call("POST", "plans/\(planID.uuidString.lowercased())/approve",
+                           json: ["approved": approved])
+    }
+
+    func executePlan(_ planID: UUID) async throws {
+        _ = try await call("POST", "plans/\(planID.uuidString.lowercased())/execute", json: [:])
+    }
+
+    func cancelPlan(_ planID: UUID) async throws {
+        _ = try await call("POST", "plans/\(planID.uuidString.lowercased())/cancel", json: [:])
+    }
+
+    func deletePlan(_ planID: UUID) async throws {
+        _ = try await call("DELETE", "plans/\(planID.uuidString.lowercased())")
+    }
+
     // MARK: HTTP
 
     private var eventsURL: URL {

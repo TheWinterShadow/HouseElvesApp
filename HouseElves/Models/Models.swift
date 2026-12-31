@@ -364,6 +364,12 @@ enum BackendEvent: Sendable {
     case approvalRequested(Approval)
     /// The server owns approvals, so a resolution anywhere clears it everywhere.
     case approvalResolved(UUID)
+    /// A plan was created or updated.
+    case plan(Plan)
+    /// A plan was deleted.
+    case planRemoved(UUID)
+    /// A status pill: short text shown while work happens.
+    case planStatusPill(planID: UUID, agentID: UUID?, text: String)
 }
 
 
@@ -558,4 +564,116 @@ struct UsageSummary: Sendable, Decodable {
     let modelCalls: Int
     let averageSeconds: Double
     let contextLimit: Int?
+}
+
+// MARK: - Plans
+
+enum PlanStatus: String, Sendable, Equatable, Codable {
+    case draft
+    case pendingApproval
+    case approved
+    case executing
+    case completed
+    case cancelled
+    case failed
+
+    var title: String {
+        switch self {
+        case .draft: "Draft"
+        case .pendingApproval: "Pending Approval"
+        case .approved: "Approved"
+        case .executing: "Executing"
+        case .completed: "Completed"
+        case .cancelled: "Cancelled"
+        case .failed: "Failed"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .draft: .gray
+        case .pendingApproval: .orange
+        case .approved: .blue
+        case .executing: .purple
+        case .completed: .green
+        case .cancelled: .gray
+        case .failed: .red
+        }
+    }
+}
+
+enum StepStatus: String, Sendable, Equatable, Codable {
+    case pending
+    case running
+    case waitingApproval
+    case completed
+    case failed
+    case skipped
+
+    var title: String {
+        switch self {
+        case .pending: "Pending"
+        case .running: "Running"
+        case .waitingApproval: "Waiting Approval"
+        case .completed: "Completed"
+        case .failed: "Failed"
+        case .skipped: "Skipped"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .pending: .gray
+        case .running: .blue
+        case .waitingApproval: .orange
+        case .completed: .green
+        case .failed: .red
+        case .skipped: .gray
+        }
+    }
+}
+
+struct PlanStep: Identifiable, Sendable, Equatable, Codable {
+    let id: UUID
+    let order: Int
+    var title: String
+    var description: String
+    var status: StepStatus
+    var agentID: UUID?
+    var statusLine: String?
+    var fileChanges: [UUID]
+    var startedAt: Date?
+    var completedAt: Date?
+    var error: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case id, order, title, description, status
+        case agentID = "agentId"
+        case statusLine = "statusLine"
+        case fileChanges = "fileChanges"
+        case startedAt = "startedAt"
+        case completedAt = "completedAt"
+        case error
+    }
+}
+
+struct Plan: Identifiable, Sendable, Equatable, Codable {
+    let id: UUID
+    let createdBy: UUID
+    let threadID: UUID
+    var title: String
+    var description: String
+    var status: PlanStatus
+    var steps: [PlanStep]
+    let createdAt: Date
+    var updatedAt: Date
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case createdBy = "createdBy"
+        case threadID = "threadId"
+        case title, description, status, steps
+        case createdAt = "createdAt"
+        case updatedAt = "updatedAt"
+    }
 }

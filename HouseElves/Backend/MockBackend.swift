@@ -258,6 +258,34 @@ final class MockBackend: BackendClient {
         await greet()
     }
 
+    // MARK: Plans
+
+    func plans(threadID: UUID?, status: PlanStatus?) async throws -> [Plan] { [] }
+
+    func plan(_ planID: UUID) async throws -> Plan {
+        throw URLError(.fileDoesNotExist)
+    }
+
+    func createPlan(title: String, description: String, steps: [PlanStep], in threadID: UUID) async throws -> Plan {
+        throw URLError(.unsupportedURL)
+    }
+
+    func approvePlan(_ planID: UUID, approved: Bool) async throws {
+        throw URLError(.unsupportedURL)
+    }
+
+    func executePlan(_ planID: UUID) async throws {
+        throw URLError(.unsupportedURL)
+    }
+
+    func cancelPlan(_ planID: UUID) async throws {
+        throw URLError(.unsupportedURL)
+    }
+
+    func deletePlan(_ planID: UUID) async throws {
+        throw URLError(.unsupportedURL)
+    }
+
     // MARK: Simulation
 
     private var orchestrator: Agent { agents[0] }

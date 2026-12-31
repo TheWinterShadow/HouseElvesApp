@@ -10,6 +10,7 @@ final class AppStore {
     private(set) var messages: [ChatMessage] = []
     private(set) var approvals: [Approval] = []
     private(set) var conversations: [Conversation] = []
+    private(set) var plans: [Plan] = []
 
     /// Demo mode, or how the link to your server is doing.
     private(set) var connection: ConnectionState = .demo
@@ -86,6 +87,7 @@ final class AppStore {
         messages = []
         approvals = []
         conversations = []
+        plans = []
         backend = newBackend
         backend.setAppActive(isAppActive)
         isDemoMode = isDemo
@@ -103,6 +105,16 @@ final class AppStore {
     func tasks(for agentID: UUID) -> [AgentTask] { tasks.filter { $0.agentID == agentID } }
     func messages(in threadID: UUID) -> [ChatMessage] { messages.filter { $0.threadID == threadID } }
     func approval(for taskID: UUID) -> Approval? { approvals.first { $0.taskID == taskID } }
+
+    /// Plans for a chat, newest first.
+    func plans(for threadID: UUID) -> [Plan] {
+        plans.filter { $0.threadID == threadID }.sorted { $0.createdAt > $1.createdAt }
+    }
+
+    /// The most recent plan for a chat, if any.
+    func latestPlan(for threadID: UUID) -> Plan? {
+        plans(for: threadID).first
+    }
 
     func conversation(_ id: UUID) -> Conversation? { conversations.first { $0.id == id } }
 
@@ -510,6 +522,37 @@ final class AppStore {
     func fileChangeDiff(_ id: UUID) async throws -> String { try await backend.fileChangeDiff(id) }
     func undoFileChange(_ id: UUID) async throws -> FileChangeSummary { try await backend.undoFileChange(id) }
 
+    // MARK: Plans
+
+    /// Approve or reject a plan.
+    func approvePlan(_ planID: UUID, approved: Bool) {
+        let backend = self.backend
+        Task {
+            do {
+                try await backend.approvePlan(planID, approved: approved)
+            } catch {
+                problem = "Couldn't answer the plan. \(LiveBackend.describe(error))"
+            }
+        }
+    }
+
+    /// Fetch plans for a thread from the server and merge them into the store.
+    func loadPlans(for threadID: UUID) async {
+        let backend = self.backend
+        do {
+            let fetched = try await backend.plans(threadID: threadID, status: nil)
+            for plan in fetched {
+                if let index = plans.firstIndex(where: { $0.id == plan.id }) {
+                    plans[index] = plan
+                } else {
+                    plans.append(plan)
+                }
+            }
+        } catch {
+            // Not critical; plans will arrive via events anyway.
+        }
+    }
+
     // MARK: Scheduled tasks
 
     func schedules() async throws -> [ScheduledTask] { try await backend.schedules() }
@@ -605,6 +648,7 @@ final class AppStore {
             approvals = snapshot.approvals
             messages = snapshot.messages
             conversations = snapshot.conversations
+            plans = []  // Plans come separately via events
             drafts = [:]
             unconfirmed = [:]
             ensureMainChats()
@@ -693,6 +737,17 @@ final class AppStore {
         case let .approvalResolved(id):
             approvals.removeAll { $0.id == id }
             NotificationManager.shared.clear(approvalID: id)
+        case let .plan(plan):
+            if let index = plans.firstIndex(where: { $0.id == plan.id }) {
+                plans[index] = plan
+            } else {
+                plans.append(plan)
+            }
+        case let .planRemoved(id):
+            plans.removeAll { $0.id == id }
+        case let .planStatusPill(planID, agentID, text):
+            // Status pills are transient; could be shown in a banner or toast
+            break
         }
     }
 }

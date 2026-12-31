@@ -97,6 +97,22 @@ protocol BackendClient: AnyObject {
     func deleteAgent(_ agentID: UUID) async throws
     /// Start over with a fresh orchestrator and nothing else.
     func resetEverything() async throws
+
+    // MARK: - Plans
+    /// List plans, optionally filtered by thread and/or status.
+    func plans(threadID: UUID?, status: PlanStatus?) async throws -> [Plan]
+    /// Get a specific plan by id.
+    func plan(_ planID: UUID) async throws -> Plan
+    /// Create a new plan in a thread.
+    func createPlan(title: String, description: String, steps: [PlanStep], in threadID: UUID) async throws -> Plan
+    /// Approve or reject a plan.
+    func approvePlan(_ planID: UUID, approved: Bool) async throws
+    /// Start executing an approved plan.
+    func executePlan(_ planID: UUID) async throws
+    /// Cancel a plan that's currently executing.
+    func cancelPlan(_ planID: UUID) async throws
+    /// Delete a plan.
+    func deletePlan(_ planID: UUID) async throws
 }
 
 extension BackendClient {
